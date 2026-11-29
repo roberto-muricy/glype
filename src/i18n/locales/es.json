@@ -68,6 +68,11 @@
     "validationEmailInvalid": "Correo inválido",
     "validationPasswordMin": "La contraseña debe tener al menos 6 caracteres"
   },
+  "featured": {
+    "badge": "Destacado",
+    "subtitle": "¿Ya lo juegas? Cuenta qué te parece.",
+    "cta": "Ver juego"
+  },
   "home": {
     "greetingMorning": "Buenos días",
     "greetingAfternoon": "Buenas tardes",

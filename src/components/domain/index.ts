@@ -26,3 +26,4 @@ export { SwipeCard } from './SwipeCard';
 export type { SwipeCardProps, SwipeDirection } from './SwipeCard';
 export { SwipeDeck } from './SwipeDeck';
 export type { SwipeDeckProps } from './SwipeDeck';
+export { FeaturedGameCard } from './FeaturedGameCard';

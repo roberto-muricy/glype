@@ -12,9 +12,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, SectionHeader, Skeleton, Button, Avatar, Toast } from '@/src/components/ui';
-import { GameCard, ReviewCard, CollectionCard } from '@/src/components/domain';
+import { GameCard, ReviewCard, CollectionCard, FeaturedGameCard } from '@/src/components/domain';
 import { useTrendingGames, useRecommendations, useCollection } from '@/src/hooks/useGames';
 import { COLLECTIONS } from '@/src/config/collections';
+import { activeFeaturedGame } from '@/src/config/featured';
+import { track } from '@/src/lib/analytics';
 import type { CollectionDef } from '@/src/config/collections';
 import { useFeed } from '@/src/hooks/useFeed';
 import { useUnreadCount } from '@/src/hooks/useNotifications';
@@ -59,6 +61,7 @@ export default function HomeScreen() {
     }
   }
 
+  const featured = activeFeaturedGame();
   const greeting = getGreeting(t);
   const firstName = profile?.display_name?.split(' ')[0] ?? profile?.username ?? '';
 
@@ -92,6 +95,17 @@ export default function HomeScreen() {
           </View>
           <NotificationBell onPress={() => router.push('/notifications' as never)} />
         </View>
+
+        {/* ─── Jogo em destaque (src/config/featured.ts) ─── */}
+        {featured && (
+          <FeaturedGameCard
+            rawgId={featured.rawgId}
+            onPress={() => {
+              track('featured_game_opened', { rawg_id: featured.rawgId });
+              router.push(`/game/${featured.rawgId}` as never);
+            }}
+          />
+        )}
 
         {/* ─── Descobrir (swipe deck) ─── */}
         <DiscoverPromoCard onPress={() => router.push('/discover' as never)} />
@@ -509,30 +523,37 @@ function DiscoverPromoCard({ onPress }: { onPress: () => void }) {
         accessibilityRole="button"
         accessibilityLabel={t('discover.homeCardTitle')}
         accessibilityHint={t('discover.homeCardSubtitle')}
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          paddingHorizontal: 16,
-          paddingVertical: 11,
-          borderRadius: 999,
-          borderWidth: 1,
-          borderColor: tokens.color.brand.primary,
-          backgroundColor: pressed ? tokens.color.bg.elevated : 'transparent',
-        })}
       >
-        <Ionicons name="sparkles" size={16} color={tokens.color.brand.light} />
-        <Text
-          style={{
-            flex: 1,
-            fontFamily: tokens.fontFamily.medium,
-            fontSize: 14,
-            color: tokens.color.text.primary,
-          }}
-        >
-          {t('discover.homeCardTitle')}
-        </Text>
-        <Ionicons name="arrow-forward" size={16} color={tokens.color.brand.light} />
+        {/* Com o NativeWind, `style` em função no Pressable é descartado: o
+            estilo fica no View de dentro. */}
+        {({ pressed }) => (
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 10,
+              paddingHorizontal: 16,
+              paddingVertical: 11,
+              borderRadius: 999,
+              borderWidth: 1,
+              borderColor: tokens.color.brand.primary,
+              backgroundColor: pressed ? tokens.color.bg.elevated : 'transparent',
+            }}
+          >
+            <Ionicons name="sparkles" size={16} color={tokens.color.brand.light} />
+            <Text
+              style={{
+                flex: 1,
+                fontFamily: tokens.fontFamily.medium,
+                fontSize: 14,
+                color: tokens.color.text.primary,
+              }}
+            >
+              {t('discover.homeCardTitle')}
+            </Text>
+            <Ionicons name="arrow-forward" size={16} color={tokens.color.brand.light} />
+          </View>
+        )}
       </Pressable>
     </View>
   );

@@ -68,6 +68,11 @@
     "validationEmailInvalid": "Email inválido",
     "validationPasswordMin": "Senha precisa ter no mínimo 6 caracteres"
   },
+  "featured": {
+    "badge": "Em destaque",
+    "subtitle": "Já está jogando? Conte o que achou.",
+    "cta": "Ver jogo"
+  },
   "home": {
     "greetingMorning": "Bom dia",
     "greetingAfternoon": "Boa tarde",

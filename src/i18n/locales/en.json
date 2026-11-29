@@ -68,6 +68,11 @@
     "validationEmailInvalid": "Invalid email",
     "validationPasswordMin": "Password must be at least 6 characters"
   },
+  "featured": {
+    "badge": "Featured",
+    "subtitle": "Already playing? Tell us what you think.",
+    "cta": "View game"
+  },
   "home": {
     "greetingMorning": "Good morning",
     "greetingAfternoon": "Good afternoon",

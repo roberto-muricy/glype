@@ -270,19 +270,25 @@ function CircleBtn({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       hitSlop={8}
-      style={({ pressed }) => ({
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: tokens.color.bg.elevated,
-        borderWidth: 2,
-        borderColor: color,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: pressed ? 0.7 : 1,
-      })}
     >
-      <Ionicons name={icon} size={size * 0.45} color={color} />
+      {/* Com o NativeWind, `style` em função no Pressable é descartado. */}
+      {({ pressed }) => (
+        <View
+          style={{
+            width: size,
+            height: size,
+            borderRadius: size / 2,
+            backgroundColor: tokens.color.bg.elevated,
+            borderWidth: 2,
+            borderColor: color,
+            alignItems: 'center',
+            justifyContent: 'center',
+            opacity: pressed ? 0.7 : 1,
+          }}
+        >
+          <Ionicons name={icon} size={size * 0.45} color={color} />
+        </View>
+      )}
     </Pressable>
   );
 }
