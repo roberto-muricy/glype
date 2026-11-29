@@ -42,10 +42,21 @@ splash e recarrega antes da primeira tela (`src/lib/startupUpdate.ts`, tetos de
 3s para checar e 8s para baixar). Antes disso a primeira sessão de quem
 instalava sempre rodava o código da loja.
 
-No binário 1.1.3 isso fica desligado no iOS 15: o reload derrubava o app
-(Sentry GLYPE-G), por um bug do `expo-modules-core` do SDK 54 corrigido no
-55.0.18 (expo/expo#43937, nunca levado ao 54). A 1.1.4 sobe para o SDK 55 e
-aplica o update no splash em todo iOS.
+No binário 1.1.3 o reload derruba parte dos aparelhos (Sentry GLYPE-G), por um
+bug do `expo-modules-core` do SDK 54 corrigido no 55.0.18 (expo/expo#43937,
+nunca levado ao 54). **Não é só iOS 15**: até 29/11/2026, dos 8 crashes, 5 foram
+no iOS 15 e 3 no 18, 26 e 27.
+
+O bloqueio por OTA no iOS 15 (22/11) não dá para considerar efetivo: houve
+crash no iOS 15 em 24/11, e nenhum `skipped_old_ios` em 14 dias. A explicação
+provável é que, na abertura do código embutido, quem decide recarregar é o
+código da loja, e não o do OTA. Regra prática: OTA não conserta o que roda
+**antes** do OTA ser aplicado; isso só se corrige com binário novo.
+
+A 1.1.4 sobe para o SDK 55 e aplica o update no splash em todo iOS. Em
+29/11/2026 eram 8 `applied` e nenhum GLYPE-G: pouco para dar por corrigido, já
+que na 1.1.3 o crash ocorria em cerca de 4% dos reloads. Reavaliar com umas 100
+aplicações.
 
 ### SDK do Expo
 
@@ -102,7 +113,8 @@ precisar identificar alguém — nunca email nem nome.
 |---|---|
 | Sessão | `$screen` (automático); instalação, abertura e background vêm do `captureAppLifecycleEvents` |
 | Updates | `updates_status`, `updates_check` / `updates_check_failed` (a cada abertura); `updates_startup` (`result`: `applied`, `none`, `check_timeout`, `fetch_timeout`, `not_new`, `error`; `ms`; `skipped_old_ios` só no binário 1.1.3), só quando a abertura roda o código embutido da loja |
-| Cadastro e login | `signup_succeeded` / `signup_failed`, `signin_succeeded` / `signin_failed` / `signin_canceled`, `signout`, `account_deleted` — todos com `method` (`email`, `apple`, `google`) |
+| Cadastro e login | `signup_succeeded` / `signup_failed`, `signin_succeeded` / `signin_failed` / `signin_canceled`, `signout`, `account_deleted` — todos com `method` (`email`, `apple`, `google`). No email, `signin_failed` e `signup_failed` levam `reason` (código do Supabase, `http_NNN`, `network` ou `unknown`; nunca a mensagem, que pode trazer o email) |
+| Redefinir senha | `password_reset_requested`, `password_reset_succeeded` (dispara também `signin_succeeded`), `password_reset_failed` (`step`: `request`, `confirm`; `reason`) |
 | Onboarding | `onboarding_started`, `onboarding_step_completed` (`step`, `name`, `skipped`, `count`), `onboarding_finished` (`last_step`) |
 | Review | `review_game_picked`, `review_editor_opened` (`mode`), `review_editor_abandoned` (`mode`, `had_body`, `had_score`), `review_created`, `review_updated`, `review_deleted` |
 | Deck | `discover_opened` (`source`), `discover_swipe_left` / `right`, `discover_view_details`, `discover_queue_exhausted` |
@@ -120,6 +132,19 @@ menos de um minuto. Sem isso, cadastro por login social não contava como
 cadastro em lugar nenhum.
 
 Evento novo entra nesta tabela. É o que evita dois nomes para a mesma coisa.
+
+## Login por email
+
+- O projeto está com confirmação de email **desligada** (`mailer_autoconfirm`)
+  e, em 29/11/2026, **sem SMTP próprio**. O email embutido do Supabase só
+  entrega para membros da organização.
+- "Esqueci minha senha" (`app/(auth)/forgot-password.tsx`) usa código digitado,
+  não link, e fica atrás de `PASSWORD_RESET_ENABLED`
+  (`src/config/passwordReset.ts`). Só ligar com SMTP configurado e o template
+  "Reset password" contendo `{{ .Token }}`.
+- A troca roda num client separado (`createRecoveryClient`): validar o código
+  já cria sessão, e no client principal o AuthGate tiraria a pessoa da tela
+  antes de a senha ser gravada.
 
 ## Edge Functions
 

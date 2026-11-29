@@ -23,9 +23,11 @@ export function googleSignInCanceledError(): Error & { code: string } {
   });
 }
 
-function errorField(e: unknown, field: 'code' | 'message'): string {
+function errorField(e: unknown, field: 'code' | 'message' | 'name' | 'status'): string {
   if (typeof e !== 'object' || e === null || !(field in e)) return '';
-  return String((e as Record<string, unknown>)[field]);
+  const value = (e as Record<string, unknown>)[field];
+  // AuthError tem `code` mesmo quando indefinido; não pode virar "undefined".
+  return value == null ? '' : String(value);
 }
 
 /**
@@ -57,6 +59,51 @@ export function isEmailNotConfirmed(e: unknown): boolean {
   return (
     errorField(e, 'code') === 'email_not_confirmed' ||
     /email not confirmed/i.test(errorField(e, 'message'))
+  );
+}
+
+/**
+ * Motivo curto da falha, para o analytics. Só códigos: a mensagem nunca vai,
+ * porque pode trazer o email que a pessoa digitou.
+ */
+export function authErrorReason(e: unknown): string {
+  const code = errorField(e, 'code');
+  if (/^[a-z][a-z0-9_]{1,60}$/.test(code)) return code;
+  if (isInvalidCredentials(e)) return 'invalid_credentials';
+  if (isEmailNotConfirmed(e)) return 'email_not_confirmed';
+
+  const status = Number(errorField(e, 'status'));
+  if (status >= 400) return `http_${status}`;
+  // Sem conexão o supabase-js devolve AuthRetryableFetchError com status 0.
+  if (
+    errorField(e, 'name') === 'AuthRetryableFetchError' ||
+    /network request failed|fetch failed|failed to fetch/i.test(errorField(e, 'message'))
+  ) {
+    return 'network';
+  }
+  return 'unknown';
+}
+
+/** Código de redefinição errado, vencido ou já usado. */
+export function isInvalidResetCode(e: unknown): boolean {
+  return ['otp_expired', 'otp_disabled'].includes(errorField(e, 'code'));
+}
+
+/** Senha recusada pela política do Supabase. */
+export function isWeakPassword(e: unknown): boolean {
+  return errorField(e, 'code') === 'weak_password';
+}
+
+/** A senha nova é igual à atual. */
+export function isSamePassword(e: unknown): boolean {
+  return errorField(e, 'code') === 'same_password';
+}
+
+/** Pediu email demais em pouco tempo. */
+export function isEmailRateLimited(e: unknown): boolean {
+  return (
+    ['over_email_send_rate_limit', 'over_request_rate_limit'].includes(errorField(e, 'code')) ||
+    errorField(e, 'status') === '429'
   );
 }
 

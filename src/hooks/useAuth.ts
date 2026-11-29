@@ -8,13 +8,16 @@ import {
   signUp as signUpService,
   signInWithApple as signInWithAppleService,
   signInWithGoogle as signInWithGoogleService,
+  requestPasswordReset as requestPasswordResetService,
+  confirmPasswordReset as confirmPasswordResetService,
+  type ConfirmPasswordResetInput,
   type SignInInput,
   type SignUpInput,
 } from '@/src/services/auth.service';
 import { deleteAccount as deleteAccountService } from '@/src/services/account.service';
 import { identify, resetAnalytics, track } from '@/src/lib/analytics';
 import { setSentryUser, captureException } from '@/src/lib/sentry';
-import { isSignInCanceled } from '@/src/utils/authErrors';
+import { authErrorReason, isSignInCanceled } from '@/src/utils/authErrors';
 import type { Profile } from '@/src/types/models';
 
 // Hidrata o store a partir da sessão persistida (SecureStore) e
@@ -138,7 +141,7 @@ export function useAuth() {
       await signInService(input);
       track('signin_succeeded', { method: 'email' });
     } catch (e) {
-      track('signin_failed', { method: 'email' });
+      track('signin_failed', { method: 'email', reason: authErrorReason(e) });
       throw e;
     }
   };
@@ -148,7 +151,29 @@ export function useAuth() {
       await signUpService(input);
       track('signup_succeeded', { method: 'email' });
     } catch (e) {
-      track('signup_failed', { method: 'email' });
+      track('signup_failed', { method: 'email', reason: authErrorReason(e) });
+      throw e;
+    }
+  };
+
+  const requestPasswordReset = async (email: string): Promise<void> => {
+    try {
+      await requestPasswordResetService(email);
+      track('password_reset_requested');
+    } catch (e) {
+      track('password_reset_failed', { step: 'request', reason: authErrorReason(e) });
+      throw e;
+    }
+  };
+
+  const confirmPasswordReset = async (input: ConfirmPasswordResetInput): Promise<void> => {
+    try {
+      await confirmPasswordResetService(input);
+      track('password_reset_succeeded');
+      // A redefinição já deixa a pessoa logada: conta como login no funil.
+      track('signin_succeeded', { method: 'email' });
+    } catch (e) {
+      track('password_reset_failed', { step: 'confirm', reason: authErrorReason(e) });
       throw e;
     }
   };
@@ -228,6 +253,8 @@ export function useAuth() {
     signOut,
     signInWithApple,
     signInWithGoogle,
+    requestPasswordReset,
+    confirmPasswordReset,
     deleteAccount,
   };
 }
