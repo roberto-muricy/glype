@@ -1,8 +1,8 @@
 import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
-import { getSessionUser, supabase } from '@/src/lib/supabase';
-import { googleSignInCanceledError } from '@/src/utils/authErrors';
+import { createRecoveryClient, getSessionUser, supabase } from '@/src/lib/supabase';
+import { googleSignInCanceledError, isSamePassword } from '@/src/utils/authErrors';
 
 // Google Sign-In requer um dev build com módulo nativo (não funciona em Expo Go).
 // Carregamos preguiçosamente e ignoramos erro caso o módulo não esteja disponível.
@@ -56,6 +56,60 @@ export async function signUp({ email, password, username }: SignUpInput): Promis
 export async function signIn({ email, password }: SignInInput): Promise<void> {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) throw error;
+}
+
+export interface ConfirmPasswordResetInput {
+  email: string;
+  code: string;
+  password: string;
+}
+
+// Sessão de recuperação já validada, para repetir só a troca da senha se ela
+// falhar (senha fraca, rede): o código do email vale uma vez.
+let recovery: { email: string; code: string; client: ReturnType<typeof createRecoveryClient> } | null =
+  null;
+
+/**
+ * Manda por email o código de redefinição. Não diz se a conta existe: o
+ * Supabase responde igual nos dois casos.
+ */
+export async function requestPasswordReset(email: string): Promise<void> {
+  recovery = null;
+  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  if (error) throw error;
+}
+
+/** Valida o código, grava a senha nova e só então entra no app. */
+export async function confirmPasswordReset({
+  email,
+  code,
+  password,
+}: ConfirmPasswordResetInput): Promise<void> {
+  if (recovery?.email !== email || recovery.code !== code) {
+    recovery = null;
+    const client = createRecoveryClient();
+    const { error } = await client.auth.verifyOtp({ email, token: code, type: 'recovery' });
+    if (error) throw error;
+    recovery = { email, code, client };
+  }
+  const { client } = recovery;
+
+  const { error } = await client.auth.updateUser({ password });
+  // Escolher a senha que já era a atual não é erro para quem só quer entrar.
+  if (error && !isSamePassword(error)) throw error;
+
+  // Derruba as outras sessões: quem redefine a senha pode estar recuperando a
+  // conta de alguém. Falhar aqui não pode impedir a pessoa de entrar.
+  await client.auth.signOut({ scope: 'others' }).catch(() => undefined);
+
+  const { data } = await client.auth.getSession();
+  if (!data.session) throw new Error('Sessão de recuperação ausente.');
+  const { error: sessionError } = await supabase.auth.setSession({
+    access_token: data.session.access_token,
+    refresh_token: data.session.refresh_token,
+  });
+  if (sessionError) throw sessionError;
+  recovery = null;
 }
 
 export async function signOut(): Promise<void> {

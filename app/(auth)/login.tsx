@@ -3,6 +3,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -14,6 +15,8 @@ import { Link, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/hooks/useAuth';
+import { setDraftEmail } from '@/src/lib/authDraft';
+import { PASSWORD_RESET_ENABLED } from '@/src/config/passwordReset';
 import { Button, GlypeLogo, Input, Toast } from '@/src/components/ui';
 import { tokens } from '@/src/theme/tokens';
 import {
@@ -112,114 +115,143 @@ export default function LoginScreen() {
         className="flex-1"
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View className="flex-1 justify-center px-6 gap-8">
-          {/* Logo */}
-          <View className="gap-3">
-            <GlypeLogo size={40} tone="blue" />
-            <Text className="text-body-lg text-text-secondary">
-              {t('auth.tagline')}
-            </Text>
-          </View>
-
-          {/* Campos */}
-          <View className="gap-3">
-            <Input
-              placeholder={t('auth.email')}
-              value={email}
-              onChangeText={(v) => { setEmail(v); setError(null); }}
-              autoCapitalize="none"
-              // Sem isso o iOS "corrige" o email enquanto o usuário digita
-              // (ex: robertomuricy → robertomuricu) e o login falha.
-              autoCorrect={false}
-              spellCheck={false}
-              keyboardType="email-address"
-              autoComplete="email"
-              textContentType="emailAddress"
-            />
-            <Input
-              placeholder={t('auth.password')}
-              value={password}
-              onChangeText={(v) => { setPassword(v); setError(null); }}
-              secureTextEntry
-              autoCapitalize="none"
-              autoCorrect={false}
-              spellCheck={false}
-              autoComplete="password"
-              textContentType="password"
-              onSubmitEditing={onSubmit}
-              returnKeyType="done"
-            />
-            {error && <Toast variant="danger" title={error} />}
-          </View>
-
-          {/* Ações */}
-          <View
-            className="gap-3"
-            onLayout={(e) => setSocialBtnWidth(e.nativeEvent.layout.width)}
-          >
-            <Button
-              label={submitting ? t('auth.signingIn') : t('auth.signIn')}
-              onPress={onSubmit}
-              loading={submitting}
-              disabled={submitting || socialBusy || !email || !password}
-              size="lg"
-            />
-
-            {/* Separador */}
-            <View className="flex-row items-center gap-3">
-              <View className="flex-1 h-px bg-border-subtle" />
-              <Text style={{ fontFamily: tokens.fontFamily.regular, fontSize: 12, color: tokens.color.text.tertiary }}>
-                {t('auth.or')}
+        {/* Rola para caber com o teclado aberto em aparelho pequeno. */}
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View className="px-6 gap-8 py-6">
+            {/* Logo */}
+            <View className="gap-3">
+              <GlypeLogo size={40} tone="blue" />
+              <Text className="text-body-lg text-text-secondary">
+                {t('auth.tagline')}
               </Text>
-              <View className="flex-1 h-px bg-border-subtle" />
             </View>
 
-            {/* Apple Sign In — disponível apenas no iOS.
-                O componente nativo exige width/height numéricos fixos:
-                usamos a largura medida do container. */}
-            {Platform.OS === 'ios' && socialBtnWidth > 0 && (
-              // O botão nativo não tem `disabled`: o wrapper bloqueia toques e
-              // esmaece enquanto um login social está em andamento, como o do Google.
-              <View
-                pointerEvents={socialBusy ? 'none' : 'auto'}
-                style={socialBusy ? styles.socialBusy : undefined}
-              >
-                <AppleAuthentication.AppleAuthenticationButton
-                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
-                  cornerRadius={12}
-                  style={{ width: socialBtnWidth, height: 48 }}
-                  onPress={onAppleSignIn}
-                />
-              </View>
-            )}
+            {/* Campos */}
+            <View className="gap-3">
+              <Input
+                placeholder={t('auth.email')}
+                value={email}
+                onChangeText={(v) => { setEmail(v); setError(null); }}
+                autoCapitalize="none"
+                // Sem isso o iOS "corrige" o email enquanto o usuário digita
+                // (ex: robertomuricy → robertomuricu) e o login falha.
+                autoCorrect={false}
+                spellCheck={false}
+                keyboardType="email-address"
+                autoComplete="email"
+                textContentType="emailAddress"
+              />
+              <Input
+                placeholder={t('auth.password')}
+                value={password}
+                onChangeText={(v) => { setPassword(v); setError(null); }}
+                secureTextEntry
+                autoCapitalize="none"
+                autoCorrect={false}
+                spellCheck={false}
+                autoComplete="password"
+                textContentType="password"
+                onSubmitEditing={onSubmit}
+                returnKeyType="done"
+              />
+              {error && <Toast variant="danger" title={error} />}
+              {PASSWORD_RESET_ENABLED && (
+                <Pressable
+                  onPress={() => {
+                    setDraftEmail(email);
+                    router.push('/(auth)/forgot-password' as never);
+                  }}
+                  disabled={submitting || socialBusy}
+                  accessibilityRole="button"
+                  hitSlop={10}
+                  style={styles.forgot}
+                >
+                  <Text style={styles.forgotText}>{t('auth.forgotPassword')}</Text>
+                </Pressable>
+              )}
+            </View>
 
-            {/* Google Sign In — iOS + Android */}
-            <Pressable
-              onPress={onGoogleSignIn}
-              disabled={socialBusy}
-              accessibilityRole="button"
-              accessibilityLabel={t('auth.signInWithGoogle')}
-              style={[styles.googleButton, socialBusy && styles.socialBusy]}
+            {/* Ações */}
+            <View
+              className="gap-3"
+              onLayout={(e) => setSocialBtnWidth(e.nativeEvent.layout.width)}
             >
-              <Ionicons name="logo-google" size={18} color="#1F1F1F" />
-              <Text style={styles.googleButtonText}>
-                {googleLoading ? t('auth.signingIn') : t('auth.signInWithGoogle')}
-              </Text>
-            </Pressable>
+              <Button
+                label={submitting ? t('auth.signingIn') : t('auth.signIn')}
+                onPress={onSubmit}
+                loading={submitting}
+                disabled={submitting || socialBusy || !email || !password}
+                size="lg"
+              />
 
-            <Link href="/(auth)/signup" asChild>
-              <Button variant="ghost" label={t('auth.noAccountSignup')} disabled={socialBusy} />
-            </Link>
+              {/* Separador */}
+              <View className="flex-row items-center gap-3">
+                <View className="flex-1 h-px bg-border-subtle" />
+                <Text style={{ fontFamily: tokens.fontFamily.regular, fontSize: 12, color: tokens.color.text.tertiary }}>
+                  {t('auth.or')}
+                </Text>
+                <View className="flex-1 h-px bg-border-subtle" />
+              </View>
+
+              {/* Apple Sign In — disponível apenas no iOS.
+                  O componente nativo exige width/height numéricos fixos:
+                  usamos a largura medida do container. */}
+              {Platform.OS === 'ios' && socialBtnWidth > 0 && (
+                // O botão nativo não tem `disabled`: o wrapper bloqueia toques e
+                // esmaece enquanto um login social está em andamento, como o do Google.
+                <View
+                  pointerEvents={socialBusy ? 'none' : 'auto'}
+                  style={socialBusy ? styles.socialBusy : undefined}
+                >
+                  <AppleAuthentication.AppleAuthenticationButton
+                    buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                    buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                    cornerRadius={12}
+                    style={{ width: socialBtnWidth, height: 48 }}
+                    onPress={onAppleSignIn}
+                  />
+                </View>
+              )}
+
+              {/* Google Sign In — iOS + Android */}
+              <Pressable
+                onPress={onGoogleSignIn}
+                disabled={socialBusy}
+                accessibilityRole="button"
+                accessibilityLabel={t('auth.signInWithGoogle')}
+                style={[styles.googleButton, socialBusy && styles.socialBusy]}
+              >
+                <Ionicons name="logo-google" size={18} color="#1F1F1F" />
+                <Text style={styles.googleButtonText}>
+                  {googleLoading ? t('auth.signingIn') : t('auth.signInWithGoogle')}
+                </Text>
+              </Pressable>
+
+              <Link href="/(auth)/signup" asChild>
+                <Button variant="ghost" label={t('auth.noAccountSignup')} disabled={socialBusy} />
+              </Link>
+            </View>
           </View>
-        </View>
-
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  forgot: {
+    alignSelf: 'flex-end',
+    paddingVertical: 4,
+  },
+  forgotText: {
+    fontFamily: tokens.fontFamily.regular,
+    fontSize: 13,
+    color: tokens.color.brand.light,
+  },
   googleButton: {
     height: 48,
     borderRadius: 12,

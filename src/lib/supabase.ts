@@ -56,6 +56,24 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
 });
 
 /**
+ * Client descartável para a redefinição de senha.
+ *
+ * Validar o código do email já cria uma sessão. No client principal isso faria
+ * o AuthGate tirar a pessoa da tela antes de a senha nova ser gravada; aqui a
+ * sessão só vai para o principal depois que tudo deu certo.
+ */
+export function createRecoveryClient() {
+  return createClient<Database>(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      storageKey: 'glype-password-recovery',
+      autoRefreshToken: false,
+      persistSession: false,
+      detectSessionInUrl: false,
+    },
+  });
+}
+
+/**
  * Usuário da sessão local, sem ida ao servidor.
  *
  * `auth.getUser()` faz uma requisição ao Auth só pra dizer quem está logado, e
