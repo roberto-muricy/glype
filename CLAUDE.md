@@ -135,13 +135,22 @@ Evento novo entra nesta tabela. É o que evita dois nomes para a mesma coisa.
 
 ## Login por email
 
-- O projeto está com confirmação de email **desligada** (`mailer_autoconfirm`)
-  e, em 29/11/2026, **sem SMTP próprio**. O email embutido do Supabase só
-  entrega para membros da organização.
-- "Esqueci minha senha" (`app/(auth)/forgot-password.tsx`) usa código digitado,
-  não link, e fica atrás de `PASSWORD_RESET_ENABLED`
-  (`src/config/passwordReset.ts`). Só ligar com SMTP configurado e o template
-  "Reset password" contendo `{{ .Token }}`.
+- O projeto está com confirmação de email **desligada** (`mailer_autoconfirm`).
+  Ligar exige adaptar o cadastro no app antes: hoje ele espera a sessão na hora.
+- Os emails saem por **SMTP2GO** (`mail.smtp2go.com:465`), de
+  `nao-responda@glype.app`, desde 29/11/2026. Plano grátis: 1.000 por mês, 200
+  por dia e 25 por hora no começo. A senha do SMTP fica no painel do
+  Supabase e nunca vai para o repositório.
+- O domínio `glype.app` está na Porkbun, com o DNS lá. Os CNAMEs `em1290852`,
+  `s1290852._domainkey` e `link`, e o TXT `_dmarc`, são do envio de email:
+  apagar qualquer um dos dois primeiros derruba a entrega.
+- "Esqueci minha senha" (`app/(auth)/forgot-password.tsx`) usa código digitado
+  (8 dígitos, vale 1 hora), não link, e depende do template "Reset password"
+  conter `{{ .Token }}`. `PASSWORD_RESET_ENABLED` (`src/config/passwordReset.ts`)
+  desliga tudo por OTA.
+- `otp_expired` em `password_reset_failed` é código errado **ou** vencido: o
+  Supabase não distingue. Trocar pela mesma senha conta como sucesso de
+  propósito.
 - A troca roda num client separado (`createRecoveryClient`): validar o código
   já cria sessão, e no client principal o AuthGate tiraria a pessoa da tela
   antes de a senha ser gravada.
