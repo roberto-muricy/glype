@@ -148,6 +148,9 @@ Evento novo entra nesta tabela. É o que evita dois nomes para a mesma coisa.
   (8 dígitos, vale 1 hora), não link, e depende do template "Reset password"
   conter `{{ .Token }}`. `PASSWORD_RESET_ENABLED` (`src/config/passwordReset.ts`)
   desliga tudo por OTA.
+- O email digitado perde **todos** os espaços antes de ir ao servidor
+  (`normalizeEmail`, no `auth.service.ts`). Com espaço no meio o Supabase
+  recusa com `validation_failed`, e isso travou uma redefinição em 02/12/2026.
 - `otp_expired` em `password_reset_failed` é código errado **ou** vencido: o
   Supabase não distingue. Trocar pela mesma senha conta como sucesso de
   propósito.

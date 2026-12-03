@@ -46,6 +46,26 @@ export function isInvalidCredentials(e: unknown): boolean {
   );
 }
 
+/**
+ * Email como o servidor espera: sem espaço nenhum. O teclado e o colar
+ * costumam deixar espaços no meio ("nome @gmail.com"), e o Supabase recusa o
+ * endereço inteiro com `validation_failed`. Em 02/12/2026 alguém tentou
+ * redefinir a senha 4 vezes assim e desistiu.
+ */
+export function normalizeEmail(email: string): string {
+  return email.replace(/\s+/g, '');
+}
+
+/** Checagem mínima antes de chamar o servidor: um @ com algo dos dois lados. */
+export function looksLikeEmail(email: string): boolean {
+  return /^[^@]+@[^@]+$/.test(normalizeEmail(email));
+}
+
+/** O servidor recusou o formato do email. */
+export function isInvalidEmail(e: unknown): boolean {
+  return /invalid format|validate email/i.test(errorField(e, 'message'));
+}
+
 /** Email já cadastrado — o outro lado do mesmo beco sem saída. */
 export function isUserAlreadyRegistered(e: unknown): boolean {
   return (

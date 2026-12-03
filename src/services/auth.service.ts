@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { createRecoveryClient, getSessionUser, supabase } from '@/src/lib/supabase';
-import { googleSignInCanceledError, isSamePassword } from '@/src/utils/authErrors';
+import { googleSignInCanceledError, isSamePassword, normalizeEmail } from '@/src/utils/authErrors';
 
 // Google Sign-In requer um dev build com módulo nativo (não funciona em Expo Go).
 // Carregamos preguiçosamente e ignoramos erro caso o módulo não esteja disponível.
@@ -44,7 +44,7 @@ export interface SignInInput {
 // raw_user_meta_data.username e cria a linha em public.profiles.
 export async function signUp({ email, password, username }: SignUpInput): Promise<void> {
   const { error } = await supabase.auth.signUp({
-    email,
+    email: normalizeEmail(email),
     password,
     options: {
       data: { username },
@@ -54,7 +54,10 @@ export async function signUp({ email, password, username }: SignUpInput): Promis
 }
 
 export async function signIn({ email, password }: SignInInput): Promise<void> {
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { error } = await supabase.auth.signInWithPassword({
+    email: normalizeEmail(email),
+    password,
+  });
   if (error) throw error;
 }
 
@@ -75,16 +78,17 @@ let recovery: { email: string; code: string; client: ReturnType<typeof createRec
  */
 export async function requestPasswordReset(email: string): Promise<void> {
   recovery = null;
-  const { error } = await supabase.auth.resetPasswordForEmail(email);
+  const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(email));
   if (error) throw error;
 }
 
 /** Valida o código, grava a senha nova e só então entra no app. */
 export async function confirmPasswordReset({
-  email,
+  email: typedEmail,
   code,
   password,
 }: ConfirmPasswordResetInput): Promise<void> {
+  const email = normalizeEmail(typedEmail);
   if (recovery?.email !== email || recovery.code !== code) {
     recovery = null;
     const client = createRecoveryClient();

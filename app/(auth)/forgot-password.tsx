@@ -10,8 +10,11 @@ import { getDraftEmail } from '@/src/lib/authDraft';
 import {
   authErrorReason,
   isEmailRateLimited,
+  isInvalidEmail,
   isInvalidResetCode,
   isWeakPassword,
+  looksLikeEmail,
+  normalizeEmail,
 } from '@/src/utils/authErrors';
 import { Button, Input, Toast } from '@/src/components/ui';
 import { tokens } from '@/src/theme/tokens';
@@ -45,6 +48,7 @@ function ForgotPasswordForm() {
 
   const messageFor = (e: unknown): string => {
     if (isEmailRateLimited(e)) return t('auth.resetRateLimited');
+    if (isInvalidEmail(e)) return t('auth.validationEmailInvalid');
     if (isInvalidResetCode(e)) return t('auth.resetInvalidCode');
     if (isWeakPassword(e)) return t('auth.resetWeakPassword');
     if (authErrorReason(e) === 'network') return t('auth.resetNoConnection');
@@ -68,16 +72,16 @@ function ForgotPasswordForm() {
   };
 
   const onSend = (): Promise<void> | void => {
-    if (!email.includes('@')) return setError(t('auth.validationEmailInvalid'));
+    if (!looksLikeEmail(email)) return setError(t('auth.validationEmailInvalid'));
     return run(async () => {
-      await requestPasswordReset(email.trim());
+      await requestPasswordReset(normalizeEmail(email));
       setStep('code');
     });
   };
 
   const onResend = (): Promise<void> =>
     run(async () => {
-      await requestPasswordReset(email.trim());
+      await requestPasswordReset(normalizeEmail(email));
       setCode('');
       setResent(true);
     });
@@ -85,7 +89,7 @@ function ForgotPasswordForm() {
   const onConfirm = (): Promise<void> | void => {
     if (password.length < MIN_PASSWORD) return setError(t('auth.validationPasswordMin'));
     // Dando certo, a sessão nasce e o AuthGate tira a pessoa daqui.
-    return run(() => confirmPasswordReset({ email: email.trim(), code, password }));
+    return run(() => confirmPasswordReset({ email: normalizeEmail(email), code, password }));
   };
 
   const onChangeEmail = (): void => {
@@ -116,7 +120,7 @@ function ForgotPasswordForm() {
             <View className="gap-2">
               <Text className="text-display-1 text-text-primary">{t('auth.resetTitle')}</Text>
               <Text className="text-body-lg text-text-secondary">
-                {step === 'email' ? t('auth.resetIntro') : t('auth.resetCodeSent', { email: email.trim() })}
+                {step === 'email' ? t('auth.resetIntro') : t('auth.resetCodeSent', { email: normalizeEmail(email) })}
               </Text>
             </View>
 
@@ -146,7 +150,7 @@ function ForgotPasswordForm() {
                     label={t('auth.resetSendCode')}
                     onPress={onSend}
                     loading={busy}
-                    disabled={!email.trim()}
+                    disabled={!normalizeEmail(email)}
                     size="lg"
                   />
                   <Button

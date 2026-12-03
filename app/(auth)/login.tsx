@@ -22,7 +22,9 @@ import { tokens } from '@/src/theme/tokens';
 import {
   isEmailNotConfirmed,
   isInvalidCredentials,
+  isInvalidEmail,
   isSignInCanceled,
+  looksLikeEmail,
 } from '@/src/utils/authErrors';
 
 export default function LoginScreen() {
@@ -46,19 +48,27 @@ export default function LoginScreen() {
   const socialInFlight = useRef(false);
 
   const onSubmit = async (): Promise<void> => {
+    if (!looksLikeEmail(email)) {
+      setError(t('auth.validationEmailInvalid'));
+      return;
+    }
     setError(null);
     setSubmitting(true);
     try {
-      await signIn({ email: email.trim(), password });
+      await signIn({ email, password });
     } catch (e) {
       // Mensagem do Supabase vem em inglês e não distingue senha errada de
       // conta sem senha (criada por login social) — que é o caso mais comum.
+      // Com a redefinição ligada, a mensagem aponta para ela também: quem
+      // erra a senha tende a desistir ou a criar outra conta com Apple.
       setError(
         isInvalidCredentials(e)
-          ? t('auth.wrongCredentials')
+          ? t(PASSWORD_RESET_ENABLED ? 'auth.wrongCredentialsReset' : 'auth.wrongCredentials')
           : isEmailNotConfirmed(e)
             ? t('auth.emailNotConfirmed')
-            : t('auth.errorSigningIn'),
+            : isInvalidEmail(e)
+              ? t('auth.validationEmailInvalid')
+              : t('auth.errorSigningIn'),
       );
     } finally {
       setSubmitting(false);
