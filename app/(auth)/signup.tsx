@@ -11,7 +11,7 @@ import { Link } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/hooks/useAuth';
-import { isUserAlreadyRegistered } from '@/src/utils/authErrors';
+import { isInvalidEmail, isUserAlreadyRegistered, looksLikeEmail } from '@/src/utils/authErrors';
 import { Button, Input, Toast } from '@/src/components/ui';
 import { tokens } from '@/src/theme/tokens';
 
@@ -23,7 +23,7 @@ function validate(
 ): string | null {
   if (username.trim().length < 3) return t('auth.validationUsernameMin');
   if (!/^[a-z0-9_]+$/i.test(username.trim())) return t('auth.validationUsernameChars');
-  if (!email.includes('@')) return t('auth.validationEmailInvalid');
+  if (!looksLikeEmail(email)) return t('auth.validationEmailInvalid');
   if (password.length < 6) return t('auth.validationPasswordMin');
   return null;
 }
@@ -47,7 +47,7 @@ export default function SignupScreen() {
     setError(null);
     setSubmitting(true);
     try {
-      await signUp({ email: email.trim(), password, username: username.trim() });
+      await signUp({ email, password, username: username.trim() });
       setSuccess(true);
     } catch (e) {
       // Email já cadastrado costuma ser conta criada com Apple ou Google:
@@ -55,7 +55,9 @@ export default function SignupScreen() {
       setError(
         isUserAlreadyRegistered(e)
           ? t('auth.emailAlreadyUsed')
-          : e instanceof Error
+          : isInvalidEmail(e)
+            ? t('auth.validationEmailInvalid')
+            : e instanceof Error
             ? e.message
             : t('auth.errorSigningUp'),
       );

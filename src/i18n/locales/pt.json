@@ -50,6 +50,7 @@
     "signingIn": "Entrando…",
     "creatingAccount": "Criando conta…",
     "wrongCredentials": "Email ou senha incorretos. Se você criou a conta com Apple ou Google, entre pelos botões abaixo.",
+    "wrongCredentialsReset": "Email ou senha incorretos. Se esqueceu a senha, toque em \"Esqueci minha senha\", logo abaixo. Se criou a conta com Apple ou Google, entre por esses botões.",
     "emailNotConfirmed": "Confirme seu email antes de entrar. O link foi enviado quando você criou a conta.",
     "emailAlreadyUsed": "Esse email já tem conta. Se você criou com Apple ou Google, volte e entre por aquele botão.",
     "errorWithApple": "Não foi possível entrar com a Apple. Tente novamente.",

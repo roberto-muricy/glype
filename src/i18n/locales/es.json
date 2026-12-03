@@ -50,6 +50,7 @@
     "signingIn": "Iniciando sesión…",
     "creatingAccount": "Creando cuenta…",
     "wrongCredentials": "Correo o contraseña incorrectos. Si creaste tu cuenta con Apple o Google, entra con los botones de abajo.",
+    "wrongCredentialsReset": "Correo o contraseña incorrectos. Si la olvidaste, toca \"¿Olvidaste tu contraseña?\", justo abajo. Si creaste tu cuenta con Apple o Google, entra con esos botones.",
     "emailNotConfirmed": "Confirma tu correo antes de iniciar sesión. El enlace se envió cuando creaste la cuenta.",
     "emailAlreadyUsed": "Ese correo ya tiene cuenta. Si la creaste con Apple o Google, vuelve y entra con ese botón.",
     "errorWithApple": "No se pudo iniciar sesión con Apple. Inténtalo de nuevo.",
