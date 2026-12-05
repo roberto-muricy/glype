@@ -18,6 +18,7 @@ import { ScoreSlider } from '@/src/components/domain';
 import { useCreateReview, useUpdateReview, useDeleteReview, useMyReview } from '@/src/hooks/useReviews';
 import { useGameDetail, useGameByRawgId } from '@/src/hooks/useGames';
 import { track } from '@/src/lib/analytics';
+import { noteHappyMoment } from '@/src/lib/reviewPrompt';
 import { tokens } from '@/src/theme/tokens';
 import { CloseIcon } from '@/src/components/ui/icons';
 import type { ReviewDraft } from '@/src/types/models';
@@ -160,6 +161,8 @@ export default function NewReviewScreen() {
         });
       } else {
         await createReview.mutateAsync({ rawgId, draft });
+        // Pede a avaliação da loja depois que o editor fechar, se for a hora.
+        noteHappyMoment('review_created');
       }
       publishedRef.current = true; // saiu publicando, não abandonando
       setToast({ variant: 'success', title: isEditing ? t('review.reviewUpdated') : t('review.reviewPublished') });

@@ -119,6 +119,7 @@ precisar identificar alguém — nunca email nem nome.
 | Review | `review_game_picked`, `review_editor_opened` (`mode`), `review_editor_abandoned` (`mode`, `had_body`, `had_score`), `review_created`, `review_updated`, `review_deleted` |
 | Deck | `discover_opened` (`source`), `discover_swipe_left` / `right`, `discover_view_details`, `discover_queue_exhausted` |
 | Biblioteca e social | `game_added_to_library`, `game_removed_from_library`, `user_followed` / `user_unfollowed`, `comment_created` / `comment_deleted`, `content_reported`, `user_blocked` / `user_unblocked` |
+| Avaliação na loja | `review_prompt_requested` (`trigger`: `review_created`, `discover_session`, `recap_viewed`, `stats_viewed`; `ask_number`, `happy_moments`), `review_prompt_failed` (`trigger`, `reason`: `unavailable`, `error`), `store_review_opened` (`source`: `profile`) |
 | Outros | `collection_opened`, `language_changed`, `featured_game_opened` (`rawg_id`; card de destaque da Home, em `src/config/featured.ts`) |
 
 Dois funis montam sozinhos a partir disso:
@@ -132,6 +133,27 @@ menos de um minuto. Sem isso, cadastro por login social não contava como
 cadastro em lugar nenhum.
 
 Evento novo entra nesta tabela. É o que evita dois nomes para a mesma coisa.
+
+## Pedido de avaliação na loja
+
+`src/lib/reviewPrompt.ts` chama a janela **nativa** de avaliação
+(`expo-store-review`). Pop-up próprio antes dela ("está gostando?") não: a
+Apple recusa (diretriz 5.6.1) e o Google proíbe perguntar qualquer coisa antes
+da janela dele.
+
+- Só pede depois de um momento bom: review publicada (não edição), saída do
+  Descobrir com 3+ jogos salvos, ou 5s+ no recap do mês ou nas estatísticas
+  com conteúdo.
+- E só se, neste aparelho: primeira abertura há 3+ dias, 3+ dias distintos de
+  uso, 3+ momentos bons, e 120+ dias desde o último pedido. Um por abertura.
+  Regras em `src/config/reviewPrompt.ts`; `REVIEW_PROMPT_ENABLED` desliga por OTA.
+- O sistema decide se mostra: o iOS mostra no máximo 3 vezes em 365 dias, e
+  nenhum dos dois conta se a pessoa viu ou avaliou. `review_prompt_requested`
+  é pedido, não exibição. No TestFlight o iOS não mostra; em build de
+  desenvolvimento mostra sempre, sem enviar nada.
+- O módulo nativo entrou depois do binário 1.1.4. Nos binários sem ele o
+  pedido automático é no-op (`requireOptionalNativeModule`); a linha "Avaliar o
+  Glype" do perfil abre a página da loja e funciona em qualquer binário.
 
 ## Login por email
 

@@ -18,6 +18,7 @@ import {
   type RecapGame,
 } from '@/src/services/recap.service';
 import { sizedImageUrl } from '@/src/lib/imageUrl';
+import { useHappyMomentOnLeave } from '@/src/lib/reviewPrompt';
 import { tokens } from '@/src/theme/tokens';
 import { genreLabel } from '@/src/utils/genres';
 
@@ -54,6 +55,7 @@ export default function MonthRecapScreen() {
   const { t, i18n } = useTranslation();
   const [ym, setYm] = useState<YearMonth>(initialMonth);
   const { data: recap, isLoading, isError, refetch } = useMonthRecap(ym.year, ym.month);
+  useHappyMomentOnLeave('recap_viewed', !!recap && !recap.isEmpty);
 
   const now = new Date();
   const current = { year: now.getFullYear(), month: now.getMonth() };
