@@ -14,6 +14,7 @@ import { useFavoriteGames } from '@/src/hooks/useFavorites';
 import { type GameStatus } from '@/src/types/models';
 import { tokens } from '@/src/theme/tokens';
 import { genreLabel } from '@/src/utils/genres';
+import { openStoreReviewPage } from '@/src/lib/reviewPrompt';
 
 const LEGAL_URLS = {
   privacy: 'https://roberto-muricy.github.io/glype/privacy.html',
@@ -312,6 +313,16 @@ export default function ProfileScreen() {
             icon="help-circle-outline"
             label={t('profile.support')}
             onPress={() => openUrl(LEGAL_URLS.support)}
+          />
+          <RowDivider />
+          <LinkRow
+            icon="star-outline"
+            label={t('profile.rateApp')}
+            onPress={async () => {
+              if (!(await openStoreReviewPage())) {
+                Alert.alert(t('common.error'), t('common.couldNotOpenLink'));
+              }
+            }}
           />
         </View>
 

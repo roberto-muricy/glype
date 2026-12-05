@@ -26,6 +26,7 @@ import { ErrorBoundary } from '@/src/components/ui/ErrorBoundary';
 import { aguardandoRota, decidirRota } from '@/src/utils/authRoute';
 import { wasOnboardingSeen } from '@/src/lib/onboardingSeen';
 import { applyUpdateAtStartup } from '@/src/lib/startupUpdate';
+import { useActiveDayTracker } from '@/src/lib/reviewPrompt';
 import '../global.css';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -218,6 +219,8 @@ function AuthGate() {
 
 export default function RootLayout() {
   useAuthBootstrap();
+  // Dias de uso contam para o pedido de avaliação na loja.
+  useActiveDayTracker();
 
   const [i18nLoaded, setI18nLoaded] = useState(false);
   useEffect(() => {

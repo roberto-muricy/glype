@@ -11,12 +11,14 @@ import { StatTile } from '@/src/components/domain/charts/StatTile';
 import { BarChart } from '@/src/components/domain/charts/BarChart';
 import { GenreBar } from '@/src/components/domain/charts/GenreBar';
 import { useDetailedStats } from '@/src/hooks/useProfile';
+import { useHappyMomentOnLeave } from '@/src/lib/reviewPrompt';
 import { tokens } from '@/src/theme/tokens';
 
 export default function StatsScreen() {
   const router = useRouter();
   const { t, i18n } = useTranslation();
   const { data: stats, isLoading } = useDetailedStats();
+  useHappyMomentOnLeave('stats_viewed', !!stats && stats.reviewsCount > 0);
 
   return (
     <SafeAreaView className="flex-1 bg-bg-primary" edges={['top']}>
