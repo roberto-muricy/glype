@@ -24,6 +24,7 @@ import {
 } from '@/src/hooks/useDiscover';
 import { useAuthStore } from '@/src/stores/auth';
 import { track } from '@/src/lib/analytics';
+import { noteHappyMoment } from '@/src/lib/reviewPrompt';
 import { tokens } from '@/src/theme/tokens';
 import type { Game } from '@/src/types/models';
 
@@ -44,6 +45,15 @@ export default function DiscoverScreen() {
   // Ref espelha o contador: lê a posição dentro do handler sem colocar
   // `swipeCount` nas deps (o que trocaria a identidade do callback a cada swipe).
   const swipeCountRef = useRef(0);
+  const savedCountRef = useRef(0);
+
+  // Saiu do deck tendo salvo alguns jogos: bom momento para pedir avaliação.
+  useEffect(
+    () => () => {
+      if (savedCountRef.current >= 3) noteHappyMoment('discover_session');
+    },
+    [],
+  );
 
   // Track open event uma vez
   useEffect(() => {
@@ -88,6 +98,7 @@ export default function DiscoverScreen() {
       if (direction === 'right') {
         setToast({ variant: 'success', title: t('discover.wishlistAdded') });
         addToWishlist({ rawgId, position });
+        savedCountRef.current += 1;
       } else if (direction === 'left') {
         dismissGame({ rawgId, position });
       } else if (direction === 'up') {
