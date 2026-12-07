@@ -103,6 +103,13 @@ export default function NewReviewScreen() {
 
   const isSubmitting = createReview.isPending || updateReview.isPending || deleteReview.isPending;
 
+  // Depois de salvar ou excluir, a tela ainda fica 800 ms aberta mostrando o
+  // aviso. Nesse intervalo o formulário fica travado: mexer num switch enquanto
+  // a tela fechava derrubava o app no iOS (Sentry GLYPE-M), e qualquer mudança
+  // feita ali seria perdida sem aviso.
+  const [closing, setClosing] = useState(false);
+  const locked = isSubmitting || closing;
+
   // Limpa toast após 3s
   useEffect(() => {
     if (!toast) return;
@@ -165,6 +172,7 @@ export default function NewReviewScreen() {
         noteHappyMoment('review_created');
       }
       publishedRef.current = true; // saiu publicando, não abandonando
+      setClosing(true);
       setToast({ variant: 'success', title: isEditing ? t('review.reviewUpdated') : t('review.reviewPublished') });
       setTimeout(() => router.back(), 800);
     } catch (err) {
@@ -192,6 +200,7 @@ export default function NewReviewScreen() {
                 gameId: localGame?.id,
               });
               publishedRef.current = true; // saiu excluindo, não abandonando
+              setClosing(true);
               setToast({ variant: 'success', title: t('review.deleted') });
               setTimeout(() => router.back(), 800);
             } catch (err) {
@@ -240,6 +249,7 @@ export default function NewReviewScreen() {
           contentContainerStyle={{ paddingBottom: 40 }}
           keyboardShouldPersistTaps="handled"
         >
+          <View pointerEvents={locked ? 'none' : 'auto'}>
           {/* ─── Score ─── */}
           <View className="px-5 pt-6">
             <Text className="text-section uppercase text-brand-muted mb-3">{t('review.scoreLabel')}</Text>
@@ -311,17 +321,21 @@ export default function NewReviewScreen() {
               label={t('review.completedToggle')}
               value={completed}
               onValueChange={setCompleted}
+              disabled={locked}
             />
             <ToggleRow
               label={t('review.spoilerToggle')}
               value={hasSpoiler}
               onValueChange={setHasSpoiler}
+              disabled={locked}
             />
             <ToggleRow
               label={t('review.publicToggle')}
               value={isPublic}
               onValueChange={setIsPublic}
+              disabled={locked}
             />
+          </View>
           </View>
 
           {/* ─── Toast ─── */}
@@ -344,7 +358,7 @@ export default function NewReviewScreen() {
                       : t('review.publishReview')
               }
               size="lg"
-              disabled={isSubmitting || score == null}
+              disabled={locked || score == null}
               loading={isSubmitting}
               onPress={handleSubmit}
             />
@@ -353,6 +367,7 @@ export default function NewReviewScreen() {
                 label={t('review.deleteReview')}
                 size="lg"
                 variant="ghost"
+                disabled={locked}
                 onPress={handleDelete}
               />
             )}
@@ -369,10 +384,12 @@ function ToggleRow({
   label,
   value,
   onValueChange,
+  disabled,
 }: {
   label: string;
   value: boolean;
   onValueChange: (v: boolean) => void;
+  disabled?: boolean;
 }) {
   return (
     <View className="flex-row items-center justify-between py-3 border-b border-border-subtle">
@@ -380,6 +397,7 @@ function ToggleRow({
       <RNSwitch
         value={value}
         onValueChange={onValueChange}
+        disabled={disabled}
         trackColor={{
           false: tokens.color.bg.surface,
           true: tokens.color.brand.primary,
