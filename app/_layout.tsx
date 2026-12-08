@@ -164,7 +164,16 @@ function AuthGate() {
     if (destino) router.replace(destino as never);
   }, [destino, segmento, router]);
 
-  if (isLoading) {
+  // Só a primeira leitura da sessão troca o app inteiro pelo carregando. Depois
+  // disso, o Stack não pode sair da árvore: desmontado, ele perde a navegação
+  // e volta montando a primeira rota, o login. Era o login que piscava entre
+  // "Esqueci minha senha" e a home. Quando o perfil é buscado depois do login,
+  // quem cobre a tela é a camada de `pending` abaixo (que já inclui
+  // `isLoading`).
+  const booted = useRef(false);
+  if (!isLoading) booted.current = true;
+
+  if (isLoading && !booted.current) {
     return (
       <View
         className="flex-1 items-center justify-center bg-bg-primary"
