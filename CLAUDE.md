@@ -115,7 +115,7 @@ precisar identificar alguém — nunca email nem nome.
 | Updates | `updates_status`, `updates_check` / `updates_check_failed` (a cada abertura); `updates_startup` (`result`: `applied`, `none`, `check_timeout`, `fetch_timeout`, `not_new`, `error`; `ms`; `skipped_old_ios` só no binário 1.1.3), só quando a abertura roda o código embutido da loja |
 | Cadastro e login | `signup_succeeded` / `signup_failed`, `signin_succeeded` / `signin_failed` / `signin_canceled`, `signout`, `account_deleted` — todos com `method` (`email`, `apple`, `google`). No email, `signin_failed` e `signup_failed` levam `reason` (código do Supabase, `http_NNN`, `network` ou `unknown`; nunca a mensagem, que pode trazer o email) |
 | Redefinir senha | `password_reset_requested`, `password_reset_succeeded` (dispara também `signin_succeeded`), `password_reset_failed` (`step`: `request`, `confirm`; `reason`) |
-| Onboarding | `onboarding_started`, `onboarding_step_completed` (`step`, `name`, `skipped`, `count`), `onboarding_finished` (`last_step`) |
+| Onboarding | `onboarding_started` (até 07/12/2026 saía duas vezes por pessoa; conte pessoas, não eventos), `onboarding_step_completed` (`step`, `name`, `skipped`, `count`), `onboarding_finished` (`last_step`) |
 | Review | `review_game_picked`, `review_editor_opened` (`mode`), `review_editor_abandoned` (`mode`, `had_body`, `had_score`), `review_created`, `review_updated`, `review_deleted` |
 | Deck | `discover_opened` (`source`), `discover_swipe_left` / `right`, `discover_view_details`, `discover_queue_exhausted` |
 | Biblioteca e social | `game_added_to_library`, `game_removed_from_library`, `user_followed` / `user_unfollowed`, `comment_created` / `comment_deleted`, `content_reported`, `user_blocked` / `user_unblocked` |
@@ -131,6 +131,13 @@ O primeiro login com Apple ou Google dispara **os dois**, `signin_succeeded` e
 `signup_succeeded` — a conta recém-criada é reconhecida pelo `created_at` de
 menos de um minuto. Sem isso, cadastro por login social não contava como
 cadastro em lugar nenhum.
+
+Até o OTA de 07/12/2026 (PR #21), o login desmontava e remontava a navegação
+inteira enquanto buscava o perfil (`AuthGate`, em `app/_layout.tsx`). Isso
+montava o onboarding duas vezes e dobrava o `onboarding_started`. Nos dados
+anteriores, conte pessoas, não eventos. Telas que disparam evento ao montar
+dependem de a navegação não ser remontada: não volte a trocar o `Stack` pelo
+carregando depois da primeira abertura.
 
 Evento novo entra nesta tabela. É o que evita dois nomes para a mesma coisa.
 
