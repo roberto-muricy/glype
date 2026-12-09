@@ -118,7 +118,7 @@ precisar identificar alguém — nunca email nem nome.
 | Onboarding | `onboarding_started` (até 07/12/2026 saía duas vezes por pessoa; conte pessoas, não eventos), `onboarding_step_completed` (`step`, `name`, `skipped`, `count`), `onboarding_finished` (`last_step`) |
 | Review | `review_game_picked`, `review_editor_opened` (`mode`), `review_editor_abandoned` (`mode`, `had_body`, `had_score`), `review_created`, `review_updated`, `review_deleted` |
 | Deck | `discover_opened` (`source`), `discover_swipe_left` / `right`, `discover_view_details`, `discover_queue_exhausted` |
-| Biblioteca e social | `game_added_to_library`, `game_removed_from_library`, `user_followed` / `user_unfollowed`, `comment_created` / `comment_deleted`, `content_reported`, `user_blocked` / `user_unblocked` |
+| Biblioteca e social | `game_added_to_library`, `game_removed_from_library`, `user_followed` / `user_unfollowed`, `review_liked` / `review_unliked` (`review_id`, `source`: `feed`, `review`, `profile`; desde 08/12/2026), `comment_created` / `comment_deleted`, `content_reported`, `user_blocked` / `user_unblocked` |
 | Avaliação na loja | `review_prompt_requested` (`trigger`: `review_created`, `discover_session`, `recap_viewed`, `stats_viewed`; `ask_number`, `happy_moments`), `review_prompt_failed` (`trigger`, `reason`: `unavailable`, `error`), `store_review_opened` (`source`: `profile`) |
 | Outros | `collection_opened`, `language_changed`, `featured_game_opened` (`rawg_id`; card de destaque da Home, em `src/config/featured.ts`) |
 

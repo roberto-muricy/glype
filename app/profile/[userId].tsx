@@ -466,8 +466,8 @@ export default function PublicProfileScreen() {
                 likesCount={likeData?.count ?? 0}
                 onLikePress={() =>
                   likeData?.liked
-                    ? unlike.mutate({ reviewId: review.id })
-                    : like.mutate({ reviewId: review.id })
+                    ? unlike.mutate({ reviewId: review.id, source: 'profile' })
+                    : like.mutate({ reviewId: review.id, source: 'profile' })
                 }
                 onGamePress={() => router.push(`/review/${review.id}` as never)}
                 onEdit={() => {
