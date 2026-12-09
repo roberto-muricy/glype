@@ -117,21 +117,88 @@ export async function getFollowing(userId: string, limit = 50) {
   }[];
 }
 
-export async function getSuggestedUsers(limit = 12): Promise<{
+type SuggestedUser = {
   id: string; username: string; display_name: string | null; avatar_url: string | null; favorite_genres: string[];
-}[]> {
+};
+
+/** Janela de reviews usada para achar quem ainda escreve no app. */
+const SUGGESTED_REVIEW_WINDOW_DAYS = 60;
+
+/**
+ * Perfis sugeridos no onboarding.
+ *
+ * Antes eram só os cadastros mais recentes: gente nova seguia gente nova que,
+ * quase sempre, já tinha ido embora. O feed de quem seguia ficava vazio e quem
+ * era seguido nunca via a notificação. Agora vêm primeiro os autores de
+ * reviews públicas recentes, com mais dias distintos de review na frente (é o
+ * sinal de quem volta ao app), depois a review mais recente. Se faltar gente,
+ * completa com os cadastros recentes, como antes.
+ */
+export async function getSuggestedUsers(limit = 12): Promise<SuggestedUser[]> {
   const user = await getSessionUser();
+  const me = user?.id ?? '';
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, username, display_name, avatar_url, favorite_genres')
-    .neq('id', user?.id ?? '')
-    .not('favorite_genres', 'eq', '{}')
-    .order('created_at', { ascending: false })
-    .limit(limit);
+  const since = new Date(Date.now() - SUGGESTED_REVIEW_WINDOW_DAYS * 86_400_000).toISOString();
+  const [{ data: recentReviews }, { data: blocks }] = await Promise.all([
+    supabase
+      .from('reviews')
+      .select('user_id, created_at')
+      .eq('is_public', true)
+      .gte('created_at', since)
+      .order('created_at', { ascending: false })
+      .limit(500),
+    me
+      ? supabase.from('user_blocks').select('blocked_id').eq('blocker_id', me)
+      : Promise.resolve({ data: [] as { blocked_id: string }[] }),
+  ]);
 
-  if (error) throw new Error(error.message);
-  return (data ?? []).map((u) => ({ ...u, favorite_genres: u.favorite_genres ?? [] }));
+  const skip = new Set<string>([me, ...(blocks ?? []).map((b) => b.blocked_id)]);
+
+  // Por autor: dias distintos com review e data da última.
+  const authors = new Map<string, { days: Set<string>; last: string }>();
+  for (const r of recentReviews ?? []) {
+    if (!r.created_at || skip.has(r.user_id)) continue;
+    const a = authors.get(r.user_id) ?? { days: new Set<string>(), last: r.created_at };
+    a.days.add(r.created_at.slice(0, 10));
+    if (r.created_at > a.last) a.last = r.created_at;
+    authors.set(r.user_id, a);
+  }
+  const ranked = [...authors.entries()]
+    .sort(([, a], [, b]) => b.days.size - a.days.size || b.last.localeCompare(a.last))
+    .map(([id]) => id)
+    .slice(0, limit);
+
+  const fields = 'id, username, display_name, avatar_url, favorite_genres';
+  const result: SuggestedUser[] = [];
+
+  if (ranked.length > 0) {
+    const { data, error } = await supabase.from('profiles').select(fields).in('id', ranked);
+    if (error) throw new Error(error.message);
+    const byId = new Map((data ?? []).map((p) => [p.id, p]));
+    for (const id of ranked) {
+      const p = byId.get(id);
+      if (p) result.push({ ...p, favorite_genres: p.favorite_genres ?? [] });
+    }
+  }
+
+  if (result.length < limit) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select(fields)
+      .neq('id', me)
+      .not('favorite_genres', 'eq', '{}')
+      .order('created_at', { ascending: false })
+      .limit(limit + skip.size + result.length);
+    if (error) throw new Error(error.message);
+    const taken = new Set(result.map((u) => u.id));
+    for (const p of data ?? []) {
+      if (result.length >= limit) break;
+      if (skip.has(p.id) || taken.has(p.id)) continue;
+      result.push({ ...p, favorite_genres: p.favorite_genres ?? [] });
+    }
+  }
+
+  return result;
 }
 
 export async function searchProfiles(query: string, limit = 10) {
