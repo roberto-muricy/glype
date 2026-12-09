@@ -353,8 +353,8 @@ function FeedList({
             onReviewPress={onReviewPress}
             onLikePress={() =>
               likeData?.liked
-                ? unlike.mutate({ reviewId: item.id })
-                : like.mutate({ reviewId: item.id })
+                ? unlike.mutate({ reviewId: item.id, source: 'feed' })
+                : like.mutate({ reviewId: item.id, source: 'feed' })
             }
           />
           </Animated.View>

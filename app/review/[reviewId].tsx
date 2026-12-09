@@ -187,8 +187,8 @@ export default function ReviewDetailScreen() {
           <Pressable
             onPress={() =>
               liked
-                ? unlike.mutate({ reviewId: reviewId! })
-                : like.mutate({ reviewId: reviewId! })
+                ? unlike.mutate({ reviewId: reviewId!, source: 'review' })
+                : like.mutate({ reviewId: reviewId!, source: 'review' })
             }
             hitSlop={8}
             accessibilityRole="button"

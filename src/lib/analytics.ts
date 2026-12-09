@@ -56,6 +56,7 @@ type EventProps = Record<string, string | number | boolean | null | undefined>;
  *   - `game_removed_from_library` { rawg_id }
  *   - `user_followed` { target_user_id }
  *   - `user_unfollowed` { target_user_id }
+ *   - `review_liked` / `review_unliked` { review_id, source } // source: 'feed' | 'review' | 'profile'
  *   - `collection_opened` { collection_id }
  *   - `language_changed` { from, to }
  *   - `signup_succeeded` { method }  // method: 'email' | 'apple' | 'google'
