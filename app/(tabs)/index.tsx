@@ -13,16 +13,19 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, SectionHeader, Skeleton, Button, Avatar, Toast } from '@/src/components/ui';
 import { GameCard, ReviewCard, CollectionCard, FeaturedGameCard } from '@/src/components/domain';
-import { useTrendingGames, useRecommendations, useCollection } from '@/src/hooks/useGames';
+import { NowPlayingSection } from '@/src/components/domain/NowPlayingSection';
+import { useTrendingGames, useRecommendations, useCollection, useGameDetail } from '@/src/hooks/useGames';
 import { COLLECTIONS } from '@/src/config/collections';
 import { activeFeaturedGame } from '@/src/config/featured';
+import { activePsPlusMonth } from '@/src/config/psPlus';
 import { track } from '@/src/lib/analytics';
 import type { CollectionDef } from '@/src/config/collections';
-import { useFeed } from '@/src/hooks/useFeed';
+import { useCommunityFeed, useCommunityWeekGames, useFeed } from '@/src/hooks/useFeed';
 import { useUnreadCount } from '@/src/hooks/useNotifications';
+import { useMyLibrary } from '@/src/hooks/useLibrary';
 import { BellIcon } from '@/src/components/ui/icons';
 import { Ionicons } from '@expo/vector-icons';
-import { useBatchLikes, useLikeReview, useUnlikeReview } from '@/src/hooks/useLikes';
+import { useBatchLikes, useLikeReview, useUnlikeReview, type LikeSource } from '@/src/hooks/useLikes';
 import { useBatchCommentCounts } from '@/src/hooks/useComments';
 import { useAuthStore } from '@/src/stores/auth';
 import { tokens } from '@/src/theme/tokens';
@@ -39,8 +42,24 @@ export default function HomeScreen() {
   const trending = useTrendingGames(12);
   const recommendations = useRecommendations(genres, 12);
   const feed = useFeed(15);
+  // Quem não segue ninguém (ou segue quem parou de escrever) via "Nenhuma
+  // review ainda". Agora vê as reviews recentes da comunidade no lugar.
+  const followingEmpty = feed.isSuccess && feed.data.length === 0;
+  const community = useCommunityFeed(15, followingEmpty);
+  const communityWeek = useCommunityWeekGames(30);
+  const myLibrary = useMyLibrary();
+  // Sem os jogos que a pessoa já tem: no topo da semana quase sempre estão os
+  // mesmos de "Em alta" (GTA V, RDR2), e a linha vira só repetição.
+  const myGameIds = new Set((myLibrary.data ?? []).map((ug) => ug.game_id));
+  const weekGames = myLibrary.isSuccess
+    ? (communityWeek.data ?? []).filter((w) => !myGameIds.has(w.game.id!)).slice(0, 12)
+    : [];
 
-  const isRefreshing = trending.isFetching || recommendations.isFetching || feed.isFetching;
+  const isRefreshing =
+    trending.isFetching ||
+    recommendations.isFetching ||
+    feed.isFetching ||
+    (followingEmpty && community.isFetching);
   const [showRefreshedToast, setShowRefreshedToast] = useState(false);
   const wasRefreshing = useRef(false);
 
@@ -50,7 +69,9 @@ export default function HomeScreen() {
     trending.refetch();
     recommendations.refetch();
     feed.refetch();
-  }, [trending, recommendations, feed]);
+    communityWeek.refetch();
+    if (followingEmpty) community.refetch();
+  }, [trending, recommendations, feed, communityWeek, community, followingEmpty]);
 
   // Show toast when refresh completes
   if (wasRefreshing.current && !isRefreshing) {
@@ -62,6 +83,7 @@ export default function HomeScreen() {
   }
 
   const featured = activeFeaturedGame();
+  const psPlus = activePsPlusMonth();
   const greeting = getGreeting(t);
   const firstName = profile?.display_name?.split(' ')[0] ?? profile?.username ?? '';
 
@@ -96,6 +118,9 @@ export default function HomeScreen() {
           <NotificationBell onPress={() => router.push('/notifications' as never)} />
         </View>
 
+        {/* ─── Jogando agora: some quando não há jogo com status "Jogando" ─── */}
+        <NowPlayingSection />
+
         {/* ─── Jogo em destaque (src/config/featured.ts) ─── */}
         {featured && (
           <FeaturedGameCard
@@ -109,6 +134,29 @@ export default function HomeScreen() {
 
         {/* ─── Descobrir (swipe deck) ─── */}
         <DiscoverPromoCard onPress={() => router.push('/discover' as never)} />
+
+        {/* ─── PS Plus do mês (src/config/psPlus.ts) ─── */}
+        {psPlus && (
+          <>
+            <SectionHeader title={t('home.psPlus')} className="mt-2" />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={listContentStyle}
+            >
+              {psPlus.rawgIds.map((rawgId) => (
+                <RawgGameCard
+                  key={rawgId}
+                  rawgId={rawgId}
+                  onPress={() => {
+                    track('home_game_opened', { section: 'ps_plus', rawg_id: rawgId });
+                    router.push(`/game/${rawgId}` as never);
+                  }}
+                />
+              ))}
+            </ScrollView>
+          </>
+        )}
 
         {/* ─── Em Alta ─── */}
         <SectionHeader
@@ -167,6 +215,33 @@ export default function HomeScreen() {
           />
         )}
 
+        {/* ─── Na comunidade esta semana: muda sozinho, sem curadoria ─── */}
+        {weekGames.length > 0 && (
+          <>
+            <SectionHeader title={t('home.communityWeek')} className="mt-4" />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={listContentStyle}
+            >
+              {weekGames.map(({ game, people }) => (
+                <GameCard
+                  key={game.id}
+                  title={game.title}
+                  genre={t('home.communityWeekPeople', { count: people })}
+                  coverUrl={game.cover_url}
+                  score={gameScore10(game) ?? undefined}
+                  size="sm"
+                  onPress={() => {
+                    track('home_game_opened', { section: 'community_week', rawg_id: game.rawg_id });
+                    router.push(`/game/${game.rawg_id}` as never);
+                  }}
+                />
+              ))}
+            </ScrollView>
+          </>
+        )}
+
         {/* ─── Coleções curadas ─── */}
         <SectionHeader title={t('home.collections')} className="mt-4" />
         <View style={{ height: 220 }}>
@@ -185,34 +260,67 @@ export default function HomeScreen() {
           </ScrollView>
         </View>
 
-        {/* ─── Feed dos seguidos ─── */}
-        <SectionHeader title={t('home.following')} className="mt-4" />
-        {feed.isLoading ? (
-          <View className="px-5 gap-3">
-            {Array.from({ length: 2 }).map((_, i) => (
-              <Skeleton key={i} width="100%" height={120} className="rounded-xl" />
-            ))}
-          </View>
-        ) : (feed.data?.length ?? 0) === 0 ? (
-          <EmptyState
-            title={t('home.noReviewsYet')}
-            subtitle={t('home.noReviewsSubtitle')}
-            action={
-              <Button
-                label={t('home.findPlayers')}
-                size="sm"
-                variant="secondary"
-                onPress={() => router.push('/(tabs)/search' as never)}
-              />
-            }
-          />
+        {/* ─── Feed dos seguidos; vazio, vira o feed da comunidade ─── */}
+        {feed.isLoading || (followingEmpty && community.isLoading) ? (
+          <>
+            <SectionHeader title={t('home.following')} className="mt-4" />
+            <View className="px-5 gap-3">
+              {Array.from({ length: 2 }).map((_, i) => (
+                <Skeleton key={i} width="100%" height={120} className="rounded-xl" />
+              ))}
+            </View>
+          </>
+        ) : !followingEmpty && (feed.data?.length ?? 0) > 0 ? (
+          <>
+            <SectionHeader title={t('home.following')} className="mt-4" />
+            <FeedList
+              items={feed.data!}
+              source="feed"
+              onGamePress={(rawgId) => router.push(`/game/${rawgId}` as never)}
+              onUserPress={(userId) => router.push(`/profile/${userId}` as never)}
+              onReviewPress={(reviewId) => router.push(`/review/${reviewId}` as never)}
+            />
+          </>
+        ) : (community.data?.length ?? 0) > 0 ? (
+          <>
+            <SectionHeader
+              title={t('home.fromCommunity')}
+              className="mt-4"
+              rightSlot={
+                <Pressable
+                  onPress={() => router.push('/(tabs)/search' as never)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('home.findPlayers')}
+                >
+                  <Text className="text-caption text-brand-primary">{t('home.findPlayers')}</Text>
+                </Pressable>
+              }
+            />
+            <FeedList
+              items={community.data!}
+              source="community"
+              onGamePress={(rawgId) => router.push(`/game/${rawgId}` as never)}
+              onUserPress={(userId) => router.push(`/profile/${userId}` as never)}
+              onReviewPress={(reviewId) => router.push(`/review/${reviewId}` as never)}
+            />
+          </>
         ) : (
-          <FeedList
-            items={feed.data!}
-            onGamePress={(rawgId) => router.push(`/game/${rawgId}` as never)}
-            onUserPress={(userId) => router.push(`/profile/${userId}` as never)}
-            onReviewPress={(reviewId) => router.push(`/review/${reviewId}` as never)}
-          />
+          <>
+            <SectionHeader title={t('home.following')} className="mt-4" />
+            <EmptyState
+              title={t('home.noReviewsYet')}
+              subtitle={t('home.noReviewsSubtitle')}
+              action={
+                <Button
+                  label={t('home.findPlayers')}
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => router.push('/(tabs)/search' as never)}
+                />
+              }
+            />
+          </>
         )}
 
         {/* Dica de personalização se sem gêneros favoritos */}
@@ -290,6 +398,23 @@ function HorizontalGameList({
   );
 }
 
+/** Capa de um jogo do catálogo pelo `rawg_id` (cache de 7 dias do games-detail). */
+function RawgGameCard({ rawgId, onPress }: { rawgId: number; onPress: () => void }) {
+  const { data: game, isLoading, isError } = useGameDetail(rawgId);
+  if (isLoading) return <SkeletonCard />;
+  if (isError || !game) return null;
+  return (
+    <GameCard
+      title={game.title}
+      genre={game.genres[0]}
+      coverUrl={game.cover_url}
+      score={gameScore10(game) ?? undefined}
+      size="sm"
+      onPress={onPress}
+    />
+  );
+}
+
 function SkeletonCard() {
   return (
     <View style={{ width: 130 }}>
@@ -318,11 +443,13 @@ function ErrorRow({ onRetry }: { onRetry: () => void }) {
 
 function FeedList({
   items,
+  source,
   onGamePress,
   onUserPress,
   onReviewPress,
 }: {
   items: FeedItem[];
+  source: LikeSource;
   onGamePress: (rawgId: number) => void;
   onUserPress: (userId: string) => void;
   onReviewPress: (reviewId: string) => void;
@@ -353,8 +480,8 @@ function FeedList({
             onReviewPress={onReviewPress}
             onLikePress={() =>
               likeData?.liked
-                ? unlike.mutate({ reviewId: item.id, source: 'feed' })
-                : like.mutate({ reviewId: item.id, source: 'feed' })
+                ? unlike.mutate({ reviewId: item.id, source })
+                : like.mutate({ reviewId: item.id, source })
             }
           />
           </Animated.View>
@@ -365,6 +492,8 @@ function FeedList({
 }
 
 // ─── FeedCard ────────────────────────────────────────────────────────────────
+
+const MAX_PLAYTIME_SHOWN = 2000;
 
 function FeedCard({
   item,
@@ -417,7 +546,10 @@ function FeedCard({
         tags={[
           ...(item.completed ? [{ label: 'Completou', variant: 'success' as const }] : []),
           ...(item.has_spoiler ? [{ label: 'Spoiler', variant: 'danger' as const }] : []),
-          ...(item.playtime_hours ? [{ label: `${item.playtime_hours}h`, variant: 'neutral' as const }] : []),
+          // Acima de 2.000 h é número digitado por engano (há reviews com milhões).
+          ...(item.playtime_hours && item.playtime_hours <= MAX_PLAYTIME_SHOWN
+            ? [{ label: `${item.playtime_hours}h`, variant: 'neutral' as const }]
+            : []),
         ]}
       />
       </Pressable>
