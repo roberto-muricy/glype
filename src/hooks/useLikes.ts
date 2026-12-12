@@ -17,8 +17,11 @@ export function useBatchLikes(reviewIds: string[]) {
   });
 }
 
-/** Onde a curtida aconteceu, para o `review_liked` / `review_unliked`. */
-export type LikeSource = 'feed' | 'review' | 'profile';
+/**
+ * Onde a curtida aconteceu, para o `review_liked` / `review_unliked`. `community`
+ * é o feed da comunidade na Home, que aparece quando o Seguindo está vazio.
+ */
+export type LikeSource = 'feed' | 'community' | 'review' | 'profile';
 
 type LikeVars = { reviewId: string; source: LikeSource };
 

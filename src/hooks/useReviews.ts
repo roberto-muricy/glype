@@ -47,8 +47,11 @@ export function useGameCommunity(gameId: string | null) {
   });
 }
 
-// De onde saiu a review: o editor completo ou a nota rápida da página do jogo.
-export type ReviewFlow = 'editor' | 'quick';
+/**
+ * De onde saiu a review: `editor` (editor completo), `quick` (nota na página do
+ * jogo) ou `home` (nota ao tocar "Terminei" no Jogando agora da Home).
+ */
+export type ReviewFlow = 'editor' | 'quick' | 'home';
 
 // Cria review — garante o jogo no banco antes via ensure-game
 export function useCreateReview() {
