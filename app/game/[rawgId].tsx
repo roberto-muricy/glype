@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -12,20 +12,26 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, Skeleton, ActionSheet } from '@/src/components/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { Avatar, Badge, Button, Card, Skeleton, ActionSheet } from '@/src/components/ui';
 import type { ActionSheetItem } from '@/src/components/ui';
-import { ScoresAggregateBlock } from '@/src/components/domain';
-import { useGameDetail } from '@/src/hooks/useGames';
-import { useMyGameStatus, useSetGameStatus, useRemoveFromLibrary } from '@/src/hooks/useLibrary';
-import { ensureGame } from '@/src/services/reviews.service';
-import { getGameByRawgId } from '@/src/services/games.service';
+import { ScoreBadge, ScoreSlider, ScoresAggregateBlock } from '@/src/components/domain';
+import { useGameByRawgId, useGameDetail } from '@/src/hooks/useGames';
+import {
+  libraryKeys,
+  useMyGameStatus,
+  useSetGameStatus,
+  useRemoveFromLibrary,
+} from '@/src/hooks/useLibrary';
+import { useCreateReview, useGameCommunity, useMyReview } from '@/src/hooks/useReviews';
+import { ensureGame, type CommunityReview } from '@/src/services/reviews.service';
+import { noteHappyMoment } from '@/src/lib/reviewPrompt';
 import { captureException } from '@/src/lib/sentry';
-import { hapticError } from '@/src/utils/haptics';
+import { hapticError, hapticLight, hapticSuccess } from '@/src/utils/haptics';
 import { useGameStatusLabel } from '@/src/i18n/useGameStatusLabel';
-import { type GameStatus } from '@/src/types/models';
 import { tokens } from '@/src/theme/tokens';
-import { CloseIcon, TrashIcon, CheckIcon } from '@/src/components/ui/icons';
-import type { Game } from '@/src/types/models';
+import { CloseIcon, TrashIcon } from '@/src/components/ui/icons';
+import type { Game, GameStatus } from '@/src/types/models';
 import { sizedImageUrl } from '@/src/lib/imageUrl';
 
 export default function GameDetailScreen() {
@@ -129,17 +135,20 @@ export default function GameDetailScreen() {
 // ─── GameBody ────────────────────────────────────────────────────────────────
 
 function GameBody({ game }: { game: Game }) {
-  const router = useRouter();
   const { t } = useTranslation();
   const scoreSources = buildScoreSources(game);
-  const [gameId, setGameId] = useState<string | null>(null);
+  // UUID interno do jogo. Só LÊ o cadastro: chamar o ensure-game ao abrir
+  // gravava na tabela `games` e esperava RAWG + IGDB (GLYPE-2). O cadastro só
+  // é garantido quando a pessoa age (status ou nota).
+  const { data: localGame } = useGameByRawgId(game.rawg_id);
+  const [ensuredId, setEnsuredId] = useState<string | null>(null);
+  const gameId = localGame?.id ?? ensuredId;
 
-  // Resolve o UUID interno do jogo (necessário para library)
   const resolveGameId = async () => {
     if (gameId) return gameId;
     if (!game.rawg_id) return null;
     const id = await ensureGame(game.rawg_id);
-    setGameId(id);
+    setEnsuredId(id);
     return id;
   };
 
@@ -163,10 +172,16 @@ function GameBody({ game }: { game: Game }) {
         )}
       </View>
 
-      {/* Scores */}
+      {/* Status e nota: a ação principal fica antes de rolar */}
+      <GameActions game={game} gameId={gameId} resolveGameId={resolveGameId} />
+
+      {/* Notas da crítica */}
       {scoreSources.length > 0 && (
         <ScoresAggregateBlock sources={scoreSources} />
       )}
+
+      {/* O que a comunidade do Glype achou */}
+      <CommunityBlock gameId={gameId} />
 
       {/* Publisher */}
       {game.publisher && (
@@ -180,17 +195,6 @@ function GameBody({ game }: { game: Game }) {
 
       {/* Descrição */}
       {game.description && <DescriptionBlock text={game.description} />}
-
-      {/* Biblioteca + Review */}
-      <LibraryButton rawgId={game.rawg_id} resolveGameId={resolveGameId} />
-      <Button
-        label={t('gameDetail.writeReview')}
-        size="lg"
-        variant="secondary"
-        onPress={() =>
-          router.push(`/review/new?rawgId=${game.rawg_id}` as never)
-        }
-      />
     </View>
   );
 }
@@ -259,8 +263,15 @@ function ErrorBlock({ message, onRetry }: { message: string; onRetry: () => void
   );
 }
 
-// ─── LibraryButton ───────────────────────────────────────────────────────────
+// ─── GameActions ─────────────────────────────────────────────────────────────
+//
+// Status em três botões e nota na própria página. Antes eram dois botões,
+// "Adicionar à biblioteca" (abria uma lista) e "Escrever review" (abria o
+// editor). O editor era aberto ~790 vezes por mês, quase sempre daqui, e em
+// 291 delas a pessoa saía sem nota nem texto: para quem só queria marcar o
+// jogo, o caminho passava por uma tela que pedia uma review.
 
+const STATUS_ROW: GameStatus[] = ['wishlist', 'playing', 'played'];
 const STATUS_OPTIONS: GameStatus[] = ['playing', 'played', 'wishlist', 'dropped'];
 
 const STATUS_ICON: Record<GameStatus, keyof typeof Ionicons.glyphMap> = {
@@ -270,14 +281,25 @@ const STATUS_ICON: Record<GameStatus, keyof typeof Ionicons.glyphMap> = {
   dropped: 'pause-circle-outline',
 };
 
-function LibraryButton({
-  rawgId,
+const STATUS_ICON_SELECTED: Record<GameStatus, keyof typeof Ionicons.glyphMap> = {
+  playing: 'game-controller',
+  played: 'trophy',
+  wishlist: 'bookmark',
+  dropped: 'pause-circle',
+};
+
+function GameActions({
+  game,
+  gameId,
   resolveGameId,
 }: {
-  rawgId: number | null;
+  game: Game;
+  gameId: string | null;
   resolveGameId: () => Promise<string | null>;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const GAME_STATUS_LABEL = useGameStatusLabel();
   const STATUS_HINT: Record<GameStatus, string> = {
     playing: t('gameStatus.hintPlaying'),
@@ -285,58 +307,77 @@ function LibraryButton({
     wishlist: t('gameStatus.hintWishlistShort'),
     dropped: t('gameStatus.hintDroppedShort'),
   };
-  const [resolvedId, setResolvedId] = useState<string | null>(null);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const { data: currentStatus, isLoading } = useMyGameStatus(resolvedId);
+
+  const { data: currentStatus } = useMyGameStatus(gameId);
+  const { data: myReview } = useMyReview(gameId);
   const setStatus = useSetGameStatus();
   const remove = useRemoveFromLibrary();
+  const createReview = useCreateReview();
 
-  // Na abertura só LÊ o cadastro do jogo. Antes chamava o ensure-game aqui: ver
-  // um jogo sem cadastro gravava na tabela `games` e esperava RAWG + IGDB, e a
-  // promise sem .catch virava rejeição não tratada (GLYPE-2 no Sentry). Jogo sem
-  // cadastro não pode estar na biblioteca, então não há status a buscar.
-  useEffect(() => {
-    if (!rawgId) return;
-    let cancelled = false;
-    getGameByRawgId(rawgId)
-      .then((existing) => {
-        if (!cancelled && existing?.id) setResolvedId(existing.id);
-      })
-      .catch((e) => captureException(e, { scope: 'game_status_lookup', rawg_id: rawgId }));
-    return () => {
-      cancelled = true;
-    };
-  }, [rawgId]);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // Quem não marcou "Zerado" nem "Largado" abre a nota pelo link.
+  const [rateOpen, setRateOpen] = useState(false);
+  const [score, setScore] = useState<number | null>(null);
 
-  const handleSetStatus = async (status: GameStatus) => {
+  const status = currentStatus ?? null;
+  const busy = setStatus.isPending || remove.isPending;
+
+  const handleSetStatus = async (next: GameStatus) => {
+    if (next === status || busy) return;
+    hapticLight();
     try {
-      // Só aqui garantimos o cadastro: é a única ação que precisa dele.
-      const id = resolvedId ?? (await resolveGameId());
+      const id = await resolveGameId();
       if (!id) return;
-      setResolvedId(id);
-      setStatus.mutate({ gameId: id, status, source: 'game' });
+      await setStatus.mutateAsync({ gameId: id, status: next, source: 'game' });
+      // Mostra o novo status na hora, sem esperar a releitura.
+      queryClient.setQueryData(libraryKeys.gameStatus(id), next);
     } catch (e) {
       hapticError();
-      captureException(e, { scope: 'game_set_status', rawg_id: rawgId });
+      captureException(e, { scope: 'game_set_status', rawg_id: game.rawg_id });
       Alert.alert(t('common.error'), t('gameStatus.errorSaving'));
     }
   };
 
   const handleRemove = () => {
-    if (!resolvedId) return;
-    remove.mutate(resolvedId);
+    if (!gameId) return;
+    remove.mutate(gameId, {
+      onSuccess: () => queryClient.setQueryData(libraryKeys.gameStatus(gameId), null),
+    });
   };
 
-  const hasStatus = !!currentStatus;
+  const handleSaveScore = async () => {
+    if (score == null || !game.rawg_id || createReview.isPending) return;
+    try {
+      await createReview.mutateAsync({
+        rawgId: game.rawg_id,
+        flow: 'quick',
+        draft: {
+          score,
+          body: null,
+          playtime_hours: null,
+          completed: status === 'played',
+          has_spoiler: false,
+          is_public: true,
+        },
+      });
+      hapticSuccess();
+      noteHappyMoment('review_created');
+    } catch (e) {
+      hapticError();
+      captureException(e, { scope: 'game_quick_score', rawg_id: game.rawg_id });
+      Alert.alert(t('common.error'), t('gameDetail.errorSavingScore'));
+    }
+  };
 
-  const label = isLoading
-    ? '…'
-    : currentStatus
-      ? GAME_STATUS_LABEL[currentStatus]
-      : t('gameStatus.addToLibrary');
+  // O editor carrega a review existente sozinho; sem review, leva a nota escolhida.
+  const openEditor = () => {
+    if (!game.rawg_id) return;
+    const initial = !myReview && score != null ? `&initialScore=${score}` : '';
+    router.push(`/review/new?rawgId=${game.rawg_id}${initial}` as never);
+  };
 
-  const actions: ActionSheetItem[] = STATUS_OPTIONS.map((s) => {
-    const selected = currentStatus === s;
+  const sheetActions: ActionSheetItem[] = STATUS_OPTIONS.map((s) => {
+    const selected = status === s;
     return {
       label: GAME_STATUS_LABEL[s],
       sublabel: STATUS_HINT[s],
@@ -351,9 +392,8 @@ function LibraryButton({
       onPress: () => handleSetStatus(s),
     };
   });
-
-  if (hasStatus) {
-    actions.push({
+  if (status) {
+    sheetActions.push({
       label: t('gameStatus.removeFromLibrary'),
       icon: <TrashIcon size={20} color={tokens.color.semantic.danger} />,
       destructive: true,
@@ -361,31 +401,249 @@ function LibraryButton({
     });
   }
 
+  const showRating = !myReview && (status === 'played' || status === 'dropped' || rateOpen);
+
   return (
-    <>
-      <Button
-        label={label}
-        size="lg"
-        onPress={() => setSheetOpen(true)}
-        loading={setStatus.isPending || remove.isPending}
-        icon={
-          hasStatus ? (
-            <CheckIcon size={18} color={tokens.color.text.primary} />
-          ) : undefined
-        }
-      />
+    <View className="gap-3">
+      <View className="flex-row gap-2">
+        {STATUS_ROW.map((s) => (
+          <StatusButton
+            key={s}
+            label={GAME_STATUS_LABEL[s]}
+            icon={status === s ? STATUS_ICON_SELECTED[s] : STATUS_ICON[s]}
+            selected={status === s}
+            disabled={busy}
+            onPress={() => handleSetStatus(s)}
+          />
+        ))}
+        <Pressable
+          onPress={() => setSheetOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t('gameDetail.moreStatusOptions')}
+          className={`w-12 items-center justify-center rounded-xl border ${
+            status === 'dropped' ? 'border-brand-primary bg-brand-primary/10' : 'border-border bg-bg-elevated'
+          }`}
+        >
+          <Ionicons
+            name="ellipsis-horizontal"
+            size={20}
+            color={status === 'dropped' ? tokens.color.brand.primary : tokens.color.text.secondary}
+          />
+        </Pressable>
+      </View>
+
+      {status === 'dropped' && (
+        <Text className="text-caption text-text-secondary">
+          {t('gameStatus.currently', { status: GAME_STATUS_LABEL.dropped })}
+        </Text>
+      )}
+
+      {myReview ? (
+        <Card variant="default" padding="md">
+          <View className="flex-row items-center justify-between gap-3">
+            <View className="flex-row items-center gap-3 flex-1">
+              <ScoreBadge score={myReview.score} size="sm" />
+              <View className="flex-1">
+                <Text className="text-section uppercase text-brand-muted">{t('review.yourScore')}</Text>
+                {myReview.body ? (
+                  <Text className="text-body text-text-body" numberOfLines={2}>
+                    {myReview.body}
+                  </Text>
+                ) : (
+                  <Text className="text-caption text-text-secondary">{t('gameDetail.addTextHint')}</Text>
+                )}
+              </View>
+            </View>
+            <Button
+              label={myReview.body ? t('review.edit') : t('gameDetail.writeReview')}
+              size="sm"
+              variant="secondary"
+              onPress={openEditor}
+            />
+          </View>
+        </Card>
+      ) : showRating ? (
+        <Card variant="default" padding="md" className="gap-4">
+          <Text className="text-section uppercase text-brand-muted">{t('gameDetail.yourScoreQuestion')}</Text>
+          <ScoreSlider value={score} onValueChange={setScore} />
+          <Button
+            label={t('gameDetail.saveScore')}
+            onPress={handleSaveScore}
+            disabled={score == null}
+            loading={createReview.isPending}
+          />
+          <Pressable onPress={openEditor} accessibilityRole="button" hitSlop={8} className="items-center">
+            <Text className="text-body text-brand-primary">{t('gameDetail.writeWithText')}</Text>
+          </Pressable>
+        </Card>
+      ) : (
+        <Pressable
+          onPress={() => setRateOpen(true)}
+          accessibilityRole="button"
+          hitSlop={8}
+          className="self-start"
+        >
+          <Text className="text-body text-brand-primary">{t('gameDetail.rateIt')}</Text>
+        </Pressable>
+      )}
+
       <ActionSheet
         visible={sheetOpen}
         onClose={() => setSheetOpen(false)}
-        title={hasStatus ? t('gameStatus.statusInLibrary') : t('gameStatus.addToLibrary')}
+        title={status ? t('gameStatus.statusInLibrary') : t('gameStatus.addToLibrary')}
         subtitle={
-          hasStatus
-            ? t('gameStatus.currently', { status: GAME_STATUS_LABEL[currentStatus] })
+          status
+            ? t('gameStatus.currently', { status: GAME_STATUS_LABEL[status] })
             : t('gameStatus.howToMark')
         }
-        actions={actions}
+        actions={sheetActions}
       />
-    </>
+    </View>
+  );
+}
+
+function StatusButton({
+  label,
+  icon,
+  selected,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  selected: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const color = selected ? tokens.color.brand.primary : tokens.color.text.secondary;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected, disabled }}
+      className={`flex-1 items-center justify-center gap-1 rounded-xl border py-3 ${
+        selected ? 'border-brand-primary bg-brand-primary/10' : 'border-border bg-bg-elevated'
+      }`}
+    >
+      <Ionicons name={icon} size={20} color={color} />
+      <Text
+        className={`text-caption font-medium ${selected ? 'text-brand-primary' : 'text-text-body'}`}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+// ─── CommunityBlock ──────────────────────────────────────────────────────────
+
+const COMMUNITY_PREVIEW = 3;
+
+function CommunityBlock({ gameId }: { gameId: string | null }) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { data, isLoading } = useGameCommunity(gameId);
+  const [expanded, setExpanded] = useState(false);
+
+  if (gameId && isLoading) {
+    return <Skeleton width="100%" height={96} className="rounded-xl" />;
+  }
+
+  const count = data?.count ?? 0;
+  const reviews = data?.reviews ?? [];
+  const visible = expanded ? reviews : reviews.slice(0, COMMUNITY_PREVIEW);
+
+  return (
+    <View className="gap-3">
+      <Text className="text-section uppercase text-brand-muted">{t('gameDetail.community')}</Text>
+
+      {data?.average != null ? (
+        <View className="flex-row items-baseline gap-2">
+          <Text
+            className="text-h1 text-text-primary"
+            style={{ fontFamily: tokens.fontFamily.monoMedium }}
+          >
+            {data.average.toFixed(1)}
+          </Text>
+          <Text className="text-body text-text-secondary">
+            {t('gameDetail.communityScore', { count })}
+          </Text>
+        </View>
+      ) : (
+        <Text className="text-body text-text-secondary">
+          {count === 0 ? t('gameDetail.communityEmpty') : t('gameDetail.communityFew', { count })}
+        </Text>
+      )}
+
+      {visible.map((r) => (
+        <CommunityReviewCard
+          key={r.id}
+          review={r}
+          onPress={() => router.push(`/review/${r.id}` as never)}
+          onUserPress={() => router.push(`/profile/${r.user.id}` as never)}
+        />
+      ))}
+
+      {reviews.length > COMMUNITY_PREVIEW && (
+        <Pressable
+          onPress={() => setExpanded((v) => !v)}
+          accessibilityRole="button"
+          hitSlop={8}
+          className="self-start"
+        >
+          <Text className="text-body text-brand-primary">
+            {expanded ? t('gameDetail.showLess') : t('gameDetail.moreReviews')}
+          </Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function CommunityReviewCard({
+  review,
+  onPress,
+  onUserPress,
+}: {
+  review: CommunityReview;
+  onPress: () => void;
+  onUserPress: () => void;
+}) {
+  const { t } = useTranslation();
+  const name = review.user.display_name || review.user.username;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={t('gameDetail.openReviewBy', { name })}>
+      <Card variant="default" padding="md" className="gap-2">
+        <View className="flex-row items-center justify-between">
+          <Pressable
+            onPress={onUserPress}
+            hitSlop={4}
+            accessibilityRole="button"
+            accessibilityLabel={name}
+            className="flex-row items-center gap-2 flex-1"
+          >
+            <Avatar name={name} uri={review.user.avatar_url} size="sm" />
+            <Text className="text-body font-medium text-text-primary" numberOfLines={1}>
+              {name}
+            </Text>
+            {review.followed && (
+              <Text className="text-caption text-text-tertiary">· {t('gameDetail.youFollow')}</Text>
+            )}
+          </Pressable>
+          <ScoreBadge score={review.score} size="sm" />
+        </View>
+        {review.has_spoiler ? (
+          <Text className="text-body text-text-secondary italic">{t('gameDetail.spoilerHidden')}</Text>
+        ) : (
+          <Text className="text-body-lg text-text-body" numberOfLines={4}>
+            {review.body}
+          </Text>
+        )}
+      </Card>
+    </Pressable>
   );
 }
 
