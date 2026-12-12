@@ -1,5 +1,6 @@
 import { getSessionUser, supabase } from '@/src/lib/supabase';
 import type { FeedItem, FollowCounts, Game } from '@/src/types/models';
+import { isSubstantialReviewText } from '@/src/utils/reviewText';
 
 // ─── Feed ─────────────────────────────────────────────────────────────────────
 
@@ -39,19 +40,6 @@ export async function getFeed(limit = 20): Promise<FeedItem[]> {
 
 /** Quantas reviews da mesma pessoa entram no feed da comunidade. */
 const COMMUNITY_FEED_PER_USER = 2;
-/** Texto mínimo para entrar no feed da comunidade: palavras e caracteres. */
-const COMMUNITY_MIN_WORDS = 3;
-const COMMUNITY_MIN_CHARS = 20;
-
-/**
- * Filtra o que não serve para apresentar a comunidade a quem acabou de
- * chegar: rabiscos de teste ("Djdidg", "Sim") e textos de uma palavra.
- */
-function isSubstantialBody(body: string | null): boolean {
-  const text = body?.trim() ?? '';
-  if (text.length < COMMUNITY_MIN_CHARS) return false;
-  return text.split(/\s+/).filter((w) => /[A-Za-zÀ-ÿ]{2,}/.test(w)).length >= COMMUNITY_MIN_WORDS;
-}
 
 /**
  * Feed da comunidade: reviews públicas recentes com texto, de qualquer pessoa.
@@ -88,7 +76,7 @@ export async function getCommunityFeed(limit = 15): Promise<FeedItem[]> {
   for (const item of (reviewsRes.data ?? []) as unknown as FeedItem[]) {
     if (result.length >= limit) break;
     if (!item.user || !item.game || skip.has(item.user.id)) continue;
-    if (!isSubstantialBody(item.body)) continue;
+    if (!isSubstantialReviewText(item.body)) continue;
     const n = perUser.get(item.user.id) ?? 0;
     if (n >= COMMUNITY_FEED_PER_USER) continue;
     perUser.set(item.user.id, n + 1);
