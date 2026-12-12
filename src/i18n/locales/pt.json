@@ -111,7 +111,19 @@
     "goToProfile": "Ir para o perfil",
     "couldNotLoadGames": "Não foi possível carregar os jogos.",
     "notifications": "Notificações",
-    "notificationsNew": "{{count}} notificações novas"
+    "notificationsNew": "{{count}} notificações novas",
+    "nowPlaying": "Jogando agora",
+    "finished": "Terminei",
+    "dropped": "Larguei",
+    "nowPlayingError": "Não deu para mudar o status. Tente de novo.",
+    "finishedTitle": "Terminou {{title}}!",
+    "finishedSubtitle": "Que nota você dá? O texto é opcional, dá para escrever depois.",
+    "notNow": "Agora não",
+    "psPlus": "PS Plus do mês",
+    "communityWeek": "Na comunidade esta semana",
+    "communityWeekPeople_one": "{{count}} pessoa adicionou",
+    "communityWeekPeople_other": "{{count}} pessoas adicionaram",
+    "fromCommunity": "Da comunidade"
   },
   "profile": {
     "title": "Perfil",

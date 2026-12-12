@@ -111,7 +111,19 @@
     "goToProfile": "Go to profile",
     "couldNotLoadGames": "Could not load games.",
     "notifications": "Notifications",
-    "notificationsNew": "{{count}} new notifications"
+    "notificationsNew": "{{count}} new notifications",
+    "nowPlaying": "Now playing",
+    "finished": "Finished",
+    "dropped": "Dropped",
+    "nowPlayingError": "Couldn't change the status. Try again.",
+    "finishedTitle": "You finished {{title}}!",
+    "finishedSubtitle": "What's your score? Text is optional, you can write it later.",
+    "notNow": "Not now",
+    "psPlus": "PS Plus this month",
+    "communityWeek": "Popular on Glype this week",
+    "communityWeekPeople_one": "{{count}} person added",
+    "communityWeekPeople_other": "{{count}} people added",
+    "fromCommunity": "From the community"
   },
   "profile": {
     "title": "Profile",

@@ -116,10 +116,11 @@ precisar identificar alguém — nunca email nem nome.
 | Cadastro e login | `signup_succeeded` / `signup_failed`, `signin_succeeded` / `signin_failed` / `signin_canceled`, `signout`, `account_deleted` — todos com `method` (`email`, `apple`, `google`). No email, `signin_failed` e `signup_failed` levam `reason` (código do Supabase, `http_NNN`, `network` ou `unknown`; nunca a mensagem, que pode trazer o email) |
 | Redefinir senha | `password_reset_requested`, `password_reset_succeeded` (dispara também `signin_succeeded`), `password_reset_failed` (`step`: `request`, `confirm`; `reason`) |
 | Onboarding | `onboarding_started` (até 07/12/2026 saía duas vezes por pessoa; conte pessoas, não eventos), `onboarding_step_completed` (`step`, `name`, `skipped`, `count`), `onboarding_finished` (`last_step`) |
-| Review | `review_game_picked`, `review_editor_opened` (`mode`), `review_editor_abandoned` (`mode`, `had_body`, `had_score`), `review_created` (`flow`: `editor` ou `quick`, a nota dada direto na página do jogo; sem `flow` = editor, antes dessa mudança), `review_updated`, `review_deleted` |
+| Review | `review_game_picked`, `review_editor_opened` (`mode`), `review_editor_abandoned` (`mode`, `had_body`, `had_score`), `review_created` (`flow`: `editor`; `quick`, a nota dada direto na página do jogo; `home`, a nota depois do "Terminei" no Jogando agora; sem `flow` = editor, antes dessa mudança), `review_updated`, `review_deleted` |
 | Deck | `discover_opened` (`source`), `discover_swipe_left` / `right`, `discover_view_details`, `discover_queue_exhausted` |
-| Biblioteca e social | `game_added_to_library`, `game_removed_from_library`, `user_followed` / `user_unfollowed`, `review_liked` / `review_unliked` (`review_id`, `source`: `feed`, `review`, `profile`; desde 08/12/2026), `comment_created` / `comment_deleted`, `content_reported`, `user_blocked` / `user_unblocked` |
+| Biblioteca e social | `game_added_to_library`, `game_removed_from_library`, `user_followed` / `user_unfollowed`, `review_liked` / `review_unliked` (`review_id`, `source`: `feed`, `community` (feed da comunidade da Home), `review`, `profile`; desde 08/12/2026), `comment_created` / `comment_deleted`, `content_reported`, `user_blocked` / `user_unblocked` |
 | Avaliação na loja | `review_prompt_requested` (`trigger`: `review_created`, `discover_session`, `recap_viewed`, `stats_viewed`; `ask_number`, `happy_moments`), `review_prompt_failed` (`trigger`, `reason`: `unavailable`, `error`), `store_review_opened` (`source`: `profile`) |
+| Home | `now_playing_action` (`action`: `finished`, `dropped`, `opened`; `game_id`), `home_game_opened` (`section`: `ps_plus`, `community_week`; `rawg_id`) |
 | Outros | `collection_opened`, `language_changed`, `featured_game_opened` (`rawg_id`; card de destaque da Home, em `src/config/featured.ts`) |
 
 Dois funis montam sozinhos a partir disso:
@@ -140,6 +141,14 @@ dependem de a navegação não ser remontada: não volte a trocar o `Stack` pelo
 carregando depois da primeira abertura.
 
 Evento novo entra nesta tabela. É o que evita dois nomes para a mesma coisa.
+
+## PS Plus do mês na Home
+
+A linha "PS Plus do mês" lê `src/config/psPlus.ts`. A Sony anuncia os jogos
+do Essential na última quarta-feira do mês; para o mês seguinte, acrescente um
+item com `from`, `until` e os `rawgIds` (procure na busca do app e confira que
+não é coletânea nem edição antiga) e publique um OTA. Mês sem cadastro: a linha
+some sozinha. Dá para cadastrar com antecedência.
 
 ## Pedido de avaliação na loja
 

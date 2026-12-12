@@ -3,6 +3,8 @@ import { hapticMedium } from '@/src/utils/haptics';
 import { track } from '@/src/lib/analytics';
 import {
   getFeed,
+  getCommunityFeed,
+  getCommunityWeekGames,
   followUser,
   unfollowUser,
   isFollowing,
@@ -15,6 +17,8 @@ import {
 
 export const feedKeys = {
   feed: ['feed'] as const,
+  community: ['feed', 'community'] as const,
+  communityWeek: ['feed', 'communityWeek'] as const,
   following: (targetId: string) => ['feed', 'following', targetId] as const,
   followCounts: (userId: string) => ['feed', 'counts', userId] as const,
   followers: (userId: string) => ['feed', 'followers', userId] as const,
@@ -28,6 +32,24 @@ export function useFeed(limit = 20) {
     queryKey: feedKeys.feed,
     queryFn: () => getFeed(limit),
     staleTime: 1000 * 60 * 2, // 2min
+  });
+}
+
+/** Reviews recentes de qualquer pessoa; a Home só busca quando o "Seguindo" vem vazio. */
+export function useCommunityFeed(limit = 15, enabled = true) {
+  return useQuery({
+    queryKey: feedKeys.community,
+    queryFn: () => getCommunityFeed(limit),
+    enabled,
+    staleTime: 1000 * 60 * 2,
+  });
+}
+
+export function useCommunityWeekGames(limit = 12) {
+  return useQuery({
+    queryKey: feedKeys.communityWeek,
+    queryFn: () => getCommunityWeekGames(limit),
+    staleTime: 1000 * 60 * 30,
   });
 }
 
