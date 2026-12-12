@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { getSessionUser, supabase } from '@/src/lib/supabase';
 import type { Review, ReviewDraft } from '@/src/types/models';
+import { isSubstantialReviewText } from '@/src/utils/reviewText';
 
 const extra = Constants.expoConfig?.extra ?? {};
 const SUPABASE_URL = (extra['supabaseUrl'] as string | undefined) ?? '';
@@ -225,9 +226,12 @@ export async function getGameCommunity(gameId: string, limit = 10): Promise<Game
   type Row = Omit<CommunityReview, 'followed'> & { user_id: string; user: CommunityReview['user'] | null };
   const rows = (textRes.data ?? []) as unknown as Row[];
 
+  // Texto curto ou rabisco só aparece se for de quem a pessoa segue: de um
+  // conhecido, "Sim" ainda diz alguma coisa; de um desconhecido, só ocupa espaço.
   const reviews = rows
     .filter((r) => r.user && r.user_id !== me && !blocked.has(r.user_id) && r.body.trim().length > 0)
     .map(({ user_id, ...r }) => ({ ...r, user: r.user!, followed: following.has(user_id) }))
+    .filter((r) => r.followed || isSubstantialReviewText(r.body))
     // Estável: dentro de cada grupo, continua do mais recente para o mais antigo.
     .sort((a, b) => Number(b.followed) - Number(a.followed))
     .slice(0, limit);
