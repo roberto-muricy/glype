@@ -5,6 +5,7 @@ import {
   deleteReview,
   getMyReview,
   getGameReviews,
+  getGameCommunity,
   ensureGame,
 } from '@/src/services/reviews.service';
 import { track } from '@/src/lib/analytics';
@@ -13,6 +14,7 @@ import type { ReviewDraft } from '@/src/types/models';
 export const reviewKeys = {
   myReview: (gameId: string) => ['reviews', 'mine', gameId] as const,
   gameReviews: (gameId: string) => ['reviews', 'game', gameId] as const,
+  community: (gameId: string) => ['reviews', 'community', gameId] as const,
 };
 
 // Review do usuário logado para um jogo
@@ -35,17 +37,31 @@ export function useGameReviews(gameId: string | null) {
   });
 }
 
+// Nota Glype e reviews com texto da comunidade, para a página do jogo
+export function useGameCommunity(gameId: string | null) {
+  return useQuery({
+    queryKey: reviewKeys.community(gameId ?? ''),
+    queryFn: () => getGameCommunity(gameId!),
+    enabled: !!gameId,
+    staleTime: 1000 * 60 * 5,
+  });
+}
+
+// De onde saiu a review: o editor completo ou a nota rápida da página do jogo.
+export type ReviewFlow = 'editor' | 'quick';
+
 // Cria review — garante o jogo no banco antes via ensure-game
 export function useCreateReview() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ rawgId, draft }: { rawgId: number; draft: ReviewDraft }) => {
+    mutationFn: async ({ rawgId, draft }: { rawgId: number; draft: ReviewDraft; flow?: ReviewFlow }) => {
       const gameId = await ensureGame(rawgId);
       return createReview(gameId, draft);
     },
-    onSuccess: (review) => {
+    onSuccess: (review, { flow = 'editor' }) => {
       track('review_created', {
+        flow,
         score: review.score,
         has_spoiler: review.has_spoiler ?? false,
         completed: review.completed ?? false,
@@ -53,6 +69,7 @@ export function useCreateReview() {
       });
       queryClient.invalidateQueries({ queryKey: reviewKeys.myReview(review.game_id) });
       queryClient.invalidateQueries({ queryKey: reviewKeys.gameReviews(review.game_id) });
+      queryClient.invalidateQueries({ queryKey: reviewKeys.community(review.game_id) });
       // Criar review pode ter adicionado o jogo à biblioteca automaticamente.
       queryClient.invalidateQueries({ queryKey: ['library'] });
       queryClient.invalidateQueries({ queryKey: ['profile', 'stats'] });

@@ -15,11 +15,15 @@ export async function getFeed(limit = 20): Promise<FeedItem[]> {
   const followingIds = (follows ?? []).map((f) => f.following_id);
   if (followingIds.length === 0) return [];
 
+  // `profiles!user_id`, não só `profiles`: reviews também chega a profiles
+  // pelas curtidas (review_likes), e o PostgREST recusa o embed ambíguo
+  // (PGRST201). Sem o `!user_id` este feed falhava para todo mundo que segue
+  // alguém, e a Home mostrava "Nenhuma review ainda".
   const { data, error } = await supabase
     .from('reviews')
     .select(`
       id, score, body, has_spoiler, completed, playtime_hours, created_at,
-      user:profiles ( id, username, display_name, avatar_url ),
+      user:profiles!user_id ( id, username, display_name, avatar_url ),
       game:games ( id, title, cover_url, rawg_id )
     `)
     .in('user_id', followingIds)
