@@ -133,14 +133,18 @@ export function useActiveDayTracker(): void {
 /**
  * Registra um momento bom e, se a pessoa estiver elegível, pede a avaliação
  * depois de `delayMs` — tempo para a tela que gerou o momento fechar.
+ * `canAsk: false` só conta o momento (outro pedido vai aparecer agora).
  */
-export function noteHappyMoment(trigger: HappyMoment): void {
+export function noteHappyMoment(
+  trigger: HappyMoment,
+  { canAsk = true }: { canAsk?: boolean } = {},
+): void {
   if (!REVIEW_PROMPT_ENABLED || askedThisSession) return;
   const mod = nativeModule();
 
   update(async (state) => {
     state.happyMoments += 1;
-    if (!mod || blockReason(state) != null) return false;
+    if (!mod || !canAsk || blockReason(state) != null) return false;
     // Marca antes de pedir: se o pedido falhar, não insistimos em seguida.
     state.lastAskAt = new Date().toISOString();
     state.asks += 1;

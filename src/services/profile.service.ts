@@ -6,6 +6,7 @@ export interface ProfileUpdate {
   bio?: string | null;
   location?: string | null;
   favorite_genres?: string[];
+  push_enabled?: boolean;
 }
 
 export async function updateProfile(update: ProfileUpdate): Promise<Profile> {

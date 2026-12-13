@@ -53,3 +53,6 @@ supabase/.branches/
 
 # Google Play service account (contém chave privada — usado por eas submit)
 play-service-account.json
+
+# Firebase (push no Android): vem do EAS, não do repositório
+google-services.json

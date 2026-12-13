@@ -20,6 +20,7 @@ import { tokens } from '@/src/theme/tokens';
 import { genreLabel } from '@/src/utils/genres';
 import { useAuthStore } from '@/src/stores/auth';
 import { markOnboardingSeen } from '@/src/lib/onboardingSeen';
+import { maybeAskForPush } from '@/src/lib/pushPrompt';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -150,6 +151,8 @@ export default function OnboardingScreen() {
           onFinish={(followedCount, skipped) => {
             trackStep(3, 'follow', skipped, followedCount);
             finish(3);
+            // Quem seguiu alguém tem motivo para querer saber quando seguirem de volta.
+            if (followedCount > 0) maybeAskForPush('onboarding');
           }}
         />
       )}

@@ -14,6 +14,7 @@ import {
   type SignInInput,
   type SignUpInput,
 } from '@/src/services/auth.service';
+import { forgetPushToken, unregisterPushToken } from '@/src/lib/push';
 import { deleteAccount as deleteAccountService } from '@/src/services/account.service';
 import { identify, resetAnalytics, track } from '@/src/lib/analytics';
 import { setSentryUser, captureException } from '@/src/lib/sentry';
@@ -180,6 +181,8 @@ export function useAuth() {
 
   const signOut = async (): Promise<void> => {
     track('signout');
+    // Antes do signOut: apagar o token precisa da sessão.
+    await unregisterPushToken();
     await signOutService();
     reset();
     resetAnalytics();
@@ -230,6 +233,8 @@ export function useAuth() {
   const deleteAccount = async (): Promise<void> => {
     track('account_deleted');
     await deleteAccountService();
+    // Os tokens saíram junto com a conta (cascade); falta esquecer o local.
+    await forgetPushToken();
     // Depois do delete remoto, força um signOut local pra invalidar a sessão
     // armazenada (SecureStore) e disparar o AuthGate de volta pro login.
     try {

@@ -27,6 +27,8 @@ import { aguardandoRota, decidirRota } from '@/src/utils/authRoute';
 import { wasOnboardingSeen } from '@/src/lib/onboardingSeen';
 import { applyUpdateAtStartup } from '@/src/lib/startupUpdate';
 import { useActiveDayTracker } from '@/src/lib/reviewPrompt';
+import { usePushNotifications } from '@/src/lib/push';
+import { PushPromptSheet } from '@/src/components/domain/PushPromptSheet';
 import '../global.css';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -118,6 +120,12 @@ function ScreenTracker() {
   }, [navigation, routePending]);
 
   return null;
+}
+
+/** Token do aparelho, toque na notificação e a tela de pedir permissão. */
+function PushHost() {
+  usePushNotifications();
+  return <PushPromptSheet />;
 }
 
 function AuthGate() {
@@ -265,6 +273,7 @@ export default function RootLayout() {
             <ScreenTracker />
             <UpdatesReporter />
             <AuthGate />
+            <PushHost />
           </SafeAreaProvider>
         </QueryClientProvider>
       </GestureHandlerRootView>

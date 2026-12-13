@@ -10,6 +10,8 @@ export interface Profile {
   bio: string | null;
   location: string | null;
   favorite_genres: string[];
+  /** Liga/desliga do resumo diário (migration 0016). Ausente nos perfis de outras pessoas. */
+  push_enabled?: boolean;
   created_at: string;
   updated_at: string;
 }

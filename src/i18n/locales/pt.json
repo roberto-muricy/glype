@@ -141,6 +141,9 @@
     "terms": "Termos de Uso",
     "support": "Suporte",
     "rateApp": "Avaliar o Glype",
+    "notifications": "Notificações",
+    "notificationsBlocked": "Bloqueadas nos ajustes do aparelho",
+    "notificationsError": "Não foi possível mudar as notificações. Tente de novo.",
     "deleteAccount": "Excluir conta",
     "deletingAccount": "Excluindo conta…",
     "deleteAccountTitle": "Excluir conta",
@@ -590,5 +593,13 @@
     "portuguese": "Português",
     "english": "English",
     "spanish": "Español"
+  },
+  "push": {
+    "channelName": "Atividade",
+    "titleOnboarding": "Quer saber quando seguirem você de volta?",
+    "title": "Quer saber quando comentarem sua review?",
+    "body": "Um resumo por dia, no começo da noite, quando alguém seguir você, curtir ou comentar suas reviews. Nada de propaganda.",
+    "enable": "Ativar notificações",
+    "notNow": "Agora não"
   }
 }
