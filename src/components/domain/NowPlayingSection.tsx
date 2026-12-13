@@ -11,7 +11,7 @@ import { ScoreSlider } from './ScoreSlider';
 import { useMyLibrary, useSetGameStatus } from '@/src/hooks/useLibrary';
 import { reviewKeys, useCreateReview } from '@/src/hooks/useReviews';
 import { getMyReview } from '@/src/services/reviews.service';
-import { noteHappyMoment } from '@/src/lib/reviewPrompt';
+import { onReviewPublished } from '@/src/lib/pushPrompt';
 import { captureException } from '@/src/lib/sentry';
 import { track } from '@/src/lib/analytics';
 import { sizedImageUrl } from '@/src/lib/imageUrl';
@@ -203,7 +203,7 @@ function FinishedScoreSheet({ game, onClose }: { game: Game | null; onClose: () 
         },
       });
       hapticSuccess();
-      noteHappyMoment('review_created');
+      onReviewPublished();
       close();
     } catch (e) {
       hapticError();

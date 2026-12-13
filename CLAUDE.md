@@ -121,6 +121,7 @@ precisar identificar alguém — nunca email nem nome.
 | Biblioteca e social | `game_added_to_library`, `game_removed_from_library`, `user_followed` / `user_unfollowed`, `review_liked` / `review_unliked` (`review_id`, `source`: `feed`, `community` (feed da comunidade da Home), `review`, `profile`; desde 08/12/2026), `comment_created` / `comment_deleted`, `content_reported`, `user_blocked` / `user_unblocked` |
 | Avaliação na loja | `review_prompt_requested` (`trigger`: `review_created`, `discover_session`, `recap_viewed`, `stats_viewed`; `ask_number`, `happy_moments`), `review_prompt_failed` (`trigger`, `reason`: `unavailable`, `error`), `store_review_opened` (`source`: `profile`) |
 | Home | `now_playing_action` (`action`: `finished`, `dropped`, `opened`; `game_id`), `home_game_opened` (`section`: `ps_plus`, `community_week`; `rawg_id`) |
+| Push | `push_prompt_shown` (`trigger`: `onboarding`, `review_created`), `push_prompt_answered` (`answer`: `enable`, `later`; `trigger`), `push_permission_result` (`status`: `granted`, `denied`; `trigger`: os dois e `profile`), `push_opened` (`types`), `push_setting_changed` (`enabled`) |
 | Outros | `collection_opened`, `language_changed`, `featured_game_opened` (`rawg_id`; card de destaque da Home, em `src/config/featured.ts`) |
 
 Dois funis montam sozinhos a partir disso:
@@ -149,6 +150,30 @@ do Essential na última quarta-feira do mês; para o mês seguinte, acrescente u
 item com `from`, `until` e os `rawgIds` (procure na busca do app e confira que
 não é coletânea nem edição antiga) e publique um OTA. Mês sem cadastro: a linha
 some sozinha. Dá para cadastrar com antecedência.
+
+## Notificações push
+
+Um resumo por dia, às 19h no fuso do aparelho, com seguidores, curtidas e
+comentários novos. O servidor (migration 0016, função `push-digest`, `pg_cron`)
+está em produção desde 12/12/2026, **desligado**: o cron não chama nada sem
+`push_digest_secret` no Vault, e a função responde 503 sem
+`PUSH_DIGEST_SECRET`. Os comandos de ligar e desligar estão no fim da
+migration.
+
+- O app (`src/lib/push.ts`) carrega o `expo-notifications` só se o binário tem
+  o módulo nativo: ele exige os módulos já ao ser importado, e importá-lo
+  direto quebraria a 1.1.4 num OTA. Nunca faça `import` dele fora dali (só
+  `import type`).
+- O pedido de permissão (`src/lib/pushPrompt.ts`) só aparece no fim do
+  onboarding, se a pessoa seguiu alguém, ou depois de uma review publicada.
+  Tela própria antes da janela do sistema, no máximo 2 vezes por aparelho, 14
+  dias entre elas. Quando ela aparece, o pedido de avaliação na loja não.
+- `PUSH_ENABLED` (`src/config/push.ts`) desliga tudo no app por OTA.
+- Android precisa do `google-services.json` (Firebase/FCM). Não fica no
+  repositório: no EAS vem da variável de arquivo `GOOGLE_SERVICES_JSON`.
+- O build local de iOS falha no Xcode novo com alvos de pod abaixo do iOS 15:
+  suba o `IPHONEOS_DEPLOYMENT_TARGET` dos pods no `post_install` do
+  `ios/Podfile` (gerado, não versionado). O EAS não tem esse problema.
 
 ## Pedido de avaliação na loja
 

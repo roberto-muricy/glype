@@ -141,6 +141,9 @@
     "terms": "Terms of Use",
     "support": "Support",
     "rateApp": "Rate Glype",
+    "notifications": "Notifications",
+    "notificationsBlocked": "Blocked in your device settings",
+    "notificationsError": "Couldn't change notifications. Please try again.",
     "deleteAccount": "Delete account",
     "deletingAccount": "Deleting account…",
     "deleteAccountTitle": "Delete account",
@@ -590,5 +593,13 @@
     "portuguese": "Português",
     "english": "English",
     "spanish": "Español"
+  },
+  "push": {
+    "channelName": "Activity",
+    "titleOnboarding": "Want to know when they follow you back?",
+    "title": "Want to know when someone comments on your review?",
+    "body": "One summary a day, in the early evening, when someone follows you, likes or comments on your reviews. No ads.",
+    "enable": "Turn on notifications",
+    "notNow": "Not now"
   }
 }

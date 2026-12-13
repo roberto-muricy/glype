@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar, Button, Card, Pill, SectionHeader } from '@/src/components/ui';
 import { TopGamesRow, TopGamesEmptyCTA } from '@/src/components/domain';
+import { PushSettingsRow } from '@/src/components/domain/PushSettingsRow';
 import { useAuth } from '@/src/hooks/useAuth';
 import { useProfileStats } from '@/src/hooks/useProfile';
 import { useMyLibrary } from '@/src/hooks/useLibrary';
@@ -262,7 +263,7 @@ export default function ProfileScreen() {
           <Text className="text-body text-text-body">{user?.email ?? '—'}</Text>
         </Card>
 
-        {/* ─── Seu mês + Estatísticas + Idioma + Bloqueados ─── */}
+        {/* ─── Seu mês + Estatísticas + Idioma + Notificações + Bloqueados ─── */}
         <View className="mx-5 mt-3 rounded-xl bg-bg-elevated border border-border-subtle overflow-hidden">
           <LinkRow
             icon="calendar-outline"
@@ -285,6 +286,7 @@ export default function ProfileScreen() {
             external={false}
             onPress={() => router.push('/profile/language' as never)}
           />
+          <PushSettingsRow />
           <RowDivider />
           <LinkRow
             icon="ban-outline"

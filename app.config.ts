@@ -1,4 +1,13 @@
+import { existsSync } from 'node:fs';
 import type { ExpoConfig, ConfigContext } from 'expo/config';
+
+// Configuração do Firebase para o push no Android (FCM). Não fica no
+// repositório: no EAS vem da variável de arquivo GOOGLE_SERVICES_JSON; no Mac,
+// de um google-services.json na raiz. Sem ele o build sai, mas o Android não
+// recebe push.
+const googleServicesFile =
+  process.env.GOOGLE_SERVICES_JSON ??
+  (existsSync('./google-services.json') ? './google-services.json' : undefined);
 
 export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
@@ -26,6 +35,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
     package: 'com.glype.app',
     predictiveBackGestureEnabled: false,
+    ...(googleServicesFile ? { googleServicesFile } : {}),
   },
   web: {
     output: 'static',
@@ -38,6 +48,14 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-web-browser',
     'expo-secure-store',
     'expo-apple-authentication',
+    [
+      'expo-notifications',
+      {
+        // Android: ícone branco sobre transparente, recortado do monocromático.
+        icon: './assets/images/notification-icon.png',
+        color: '#0066FF',
+      },
+    ],
     [
       'expo-build-properties',
       {

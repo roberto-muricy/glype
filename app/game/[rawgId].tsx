@@ -25,7 +25,7 @@ import {
 } from '@/src/hooks/useLibrary';
 import { useCreateReview, useGameCommunity, useMyReview } from '@/src/hooks/useReviews';
 import { ensureGame, type CommunityReview } from '@/src/services/reviews.service';
-import { noteHappyMoment } from '@/src/lib/reviewPrompt';
+import { onReviewPublished } from '@/src/lib/pushPrompt';
 import { captureException } from '@/src/lib/sentry';
 import { hapticError, hapticLight, hapticSuccess } from '@/src/utils/haptics';
 import { useGameStatusLabel } from '@/src/i18n/useGameStatusLabel';
@@ -361,7 +361,7 @@ function GameActions({
         },
       });
       hapticSuccess();
-      noteHappyMoment('review_created');
+      onReviewPublished();
     } catch (e) {
       hapticError();
       captureException(e, { scope: 'game_quick_score', rawg_id: game.rawg_id });

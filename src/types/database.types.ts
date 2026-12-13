@@ -227,6 +227,7 @@ export type Database = {
           created_at: string
           id: string
           is_read: boolean
+          pushed_at: string | null
           recipient_id: string
           review_id: string | null
           type: string
@@ -237,6 +238,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_read?: boolean
+          pushed_at?: string | null
           recipient_id: string
           review_id?: string | null
           type: string
@@ -247,6 +249,7 @@ export type Database = {
           created_at?: string
           id?: string
           is_read?: boolean
+          pushed_at?: string | null
           recipient_id?: string
           review_id?: string | null
           type?: string
@@ -291,6 +294,7 @@ export type Database = {
           favorite_genres: string[] | null
           id: string
           location: string | null
+          push_enabled: boolean
           updated_at: string | null
           username: string
         }
@@ -302,6 +306,7 @@ export type Database = {
           favorite_genres?: string[] | null
           id: string
           location?: string | null
+          push_enabled?: boolean
           updated_at?: string | null
           username: string
         }
@@ -313,10 +318,52 @@ export type Database = {
           favorite_genres?: string[] | null
           id?: string
           location?: string | null
+          push_enabled?: boolean
           updated_at?: string | null
           username?: string
         }
         Relationships: []
+      }
+      push_tokens: {
+        Row: {
+          app_version: string | null
+          created_at: string
+          last_seen_at: string
+          locale: string | null
+          platform: string
+          time_zone: string | null
+          token: string
+          user_id: string
+        }
+        Insert: {
+          app_version?: string | null
+          created_at?: string
+          last_seen_at?: string
+          locale?: string | null
+          platform: string
+          time_zone?: string | null
+          token: string
+          user_id: string
+        }
+        Update: {
+          app_version?: string | null
+          created_at?: string
+          last_seen_at?: string
+          locale?: string | null
+          platform?: string
+          time_zone?: string | null
+          token?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reports: {
         Row: {
@@ -632,7 +679,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      register_push_token: {
+        Args: {
+          p_token: string
+          p_platform: string
+          p_locale?: string | null
+          p_time_zone?: string | null
+          p_app_version?: string | null
+        }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
