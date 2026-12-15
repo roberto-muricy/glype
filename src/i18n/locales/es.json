@@ -1,5 +1,12 @@
 {
   "common": {
+    "time": {
+      "now": "ahora",
+      "minutes": "hace {{count}} min",
+      "hours": "hace {{count}} h",
+      "days": "hace {{count}} d",
+      "weeks": "hace {{count}} sem"
+    },
     "ok": "OK",
     "cancel": "Cancelar",
     "save": "Guardar",
