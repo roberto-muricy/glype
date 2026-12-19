@@ -172,7 +172,12 @@ migration.
   dias entre elas. Quando ela aparece, o pedido de avaliação na loja não.
 - `PUSH_ENABLED` (`src/config/push.ts`) desliga tudo no app por OTA.
 - Android precisa do `google-services.json` (Firebase/FCM). Não fica no
-  repositório: no EAS vem da variável de arquivo `GOOGLE_SERVICES_JSON`.
+  repositório: no EAS vem da variável de arquivo `GOOGLE_SERVICES_JSON`
+  (secret, nos três ambientes). O projeto do Firebase é o `glype-6906f`, usado
+  só para o FCM. A chave da conta de serviço (FCM V1) está nas credenciais
+  Android do EAS; a cópia local fica em `~/.config/glype/`, nunca no repo.
+- O módulo nativo entra no binário 1.1.5, junto com o `expo-store-review`.
+  Na 1.1.4 e antes, tudo de push é no-op.
 - O build local de iOS falha no Xcode novo com alvos de pod abaixo do iOS 15:
   suba o `IPHONEOS_DEPLOYMENT_TARGET` dos pods no `post_install` do
   `ios/Podfile` (gerado, não versionado). O EAS não tem esse problema.
