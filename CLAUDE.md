@@ -53,10 +53,12 @@ provável é que, na abertura do código embutido, quem decide recarregar é o
 código da loja, e não o do OTA. Regra prática: OTA não conserta o que roda
 **antes** do OTA ser aplicado; isso só se corrige com binário novo.
 
-A 1.1.4 sobe para o SDK 55 e aplica o update no splash em todo iOS. Em
-29/11/2026 eram 8 `applied` e nenhum GLYPE-G: pouco para dar por corrigido, já
-que na 1.1.3 o crash ocorria em cerca de 4% dos reloads. Reavaliar com umas 100
-aplicações.
+A 1.1.4 sobe para o SDK 55 e aplica o update no splash em todo iOS, e isso
+**resolveu o GLYPE-G**. A última ocorrência foi em 26/11/2026, ainda na 1.1.3.
+Entre 20/11 e 19/12 foram 409 `applied`, quase todos na 1.1.4, e nenhum crash.
+Com a taxa de cerca de 4% dos reloads que se via na 1.1.3, seriam uns 15. Se o
+GLYPE-G voltar, desconfie primeiro de uma subida do `expo-modules-core` ou do
+`expo-updates`.
 
 ### SDK do Expo
 
