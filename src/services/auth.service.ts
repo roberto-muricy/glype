@@ -2,7 +2,13 @@ import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { createRecoveryClient, getSessionUser, supabase } from '@/src/lib/supabase';
-import { googleSignInCanceledError, isSamePassword, normalizeEmail } from '@/src/utils/authErrors';
+import {
+  googleSignInCanceledError,
+  isSamePassword,
+  isSaveUserFailure,
+  normalizeEmail,
+  usernameTakenError,
+} from '@/src/utils/authErrors';
 
 // Google Sign-In requer um dev build com módulo nativo (não funciona em Expo Go).
 // Carregamos preguiçosamente e ignoramos erro caso o módulo não esteja disponível.
@@ -50,7 +56,18 @@ export async function signUp({ email, password, username }: SignUpInput): Promis
       data: { username },
     },
   });
-  if (error) throw error;
+  if (!error) return;
+  if (isSaveUserFailure(error) && (await usernameExists(username))) throw usernameTakenError();
+  throw error;
+}
+
+async function usernameExists(username: string): Promise<boolean> {
+  const { data } = await supabase
+    .from('profiles')
+    .select('id')
+    .eq('username', username)
+    .maybeSingle();
+  return data != null;
 }
 
 export async function signIn({ email, password }: SignInInput): Promise<void> {

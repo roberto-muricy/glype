@@ -74,6 +74,28 @@ export function isUserAlreadyRegistered(e: unknown): boolean {
   );
 }
 
+/** Código nosso: o nome de usuário do cadastro já é de outra pessoa. */
+const USERNAME_TAKEN_CODE = 'username_taken';
+
+export function usernameTakenError(): Error & { code: string } {
+  return Object.assign(new Error('Nome de usuário já existe.'), { code: USERNAME_TAKEN_CODE });
+}
+
+export function isUsernameTaken(e: unknown): boolean {
+  return errorField(e, 'code') === USERNAME_TAKEN_CODE;
+}
+
+/**
+ * O banco recusou a conta nova. O trigger que cria o perfil falha quando o
+ * nome de usuário é repetido, e o Supabase só devolve este erro genérico.
+ */
+export function isSaveUserFailure(e: unknown): boolean {
+  return (
+    errorField(e, 'code') === 'unexpected_failure' ||
+    /database error saving new user/i.test(errorField(e, 'message'))
+  );
+}
+
 /** Conta criada mas email ainda não confirmado. */
 export function isEmailNotConfirmed(e: unknown): boolean {
   return (
