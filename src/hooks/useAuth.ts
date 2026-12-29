@@ -18,7 +18,7 @@ import { forgetPushToken, unregisterPushToken } from '@/src/lib/push';
 import { deleteAccount as deleteAccountService } from '@/src/services/account.service';
 import { identify, resetAnalytics, track } from '@/src/lib/analytics';
 import { setSentryUser, captureException } from '@/src/lib/sentry';
-import { authErrorReason, isSignInCanceled } from '@/src/utils/authErrors';
+import { authErrorReason, isNetworkError, isSignInCanceled } from '@/src/utils/authErrors';
 import type { Profile } from '@/src/types/models';
 
 // Hidrata o store a partir da sessão persistida (SecureStore) e
@@ -201,8 +201,9 @@ export function useAuth() {
       if (isSignInCanceled(e)) {
         track('signin_canceled', { method: 'apple' });
       } else {
-        track('signin_failed', { method: 'apple' });
-        captureException(e, undefined, { provider: 'apple' });
+        track('signin_failed', { method: 'apple', reason: authErrorReason(e) });
+        // Falta de internet só conta no PostHog: não há o que corrigir no app.
+        if (!isNetworkError(e)) captureException(e, undefined, { provider: 'apple' });
       }
       throw e;
     }
@@ -216,10 +217,10 @@ export function useAuth() {
       if (isSignInCanceled(e)) {
         track('signin_canceled', { method: 'google' });
       } else {
-        track('signin_failed', { method: 'google' });
+        track('signin_failed', { method: 'google', reason: authErrorReason(e) });
         // `diag` vem do serviço quando o Google volta sem token de identidade.
         const diag = (e as { diag?: Record<string, unknown> }).diag;
-        captureException(e, diag, { provider: 'google' });
+        if (!isNetworkError(e)) captureException(e, diag, { provider: 'google' });
       }
       throw e;
     }

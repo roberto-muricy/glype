@@ -74,11 +74,57 @@ export function isUserAlreadyRegistered(e: unknown): boolean {
   );
 }
 
+/** Código nosso: o nome de usuário do cadastro já é de outra pessoa. */
+const USERNAME_TAKEN_CODE = 'username_taken';
+
+export function usernameTakenError(): Error & { code: string } {
+  return Object.assign(new Error('Nome de usuário já existe.'), { code: USERNAME_TAKEN_CODE });
+}
+
+export function isUsernameTaken(e: unknown): boolean {
+  return errorField(e, 'code') === USERNAME_TAKEN_CODE;
+}
+
+/**
+ * O banco recusou a conta nova. O trigger que cria o perfil falha quando o
+ * nome de usuário é repetido, e o Supabase só devolve este erro genérico.
+ */
+export function isSaveUserFailure(e: unknown): boolean {
+  return (
+    errorField(e, 'code') === 'unexpected_failure' ||
+    /database error saving new user/i.test(errorField(e, 'message'))
+  );
+}
+
 /** Conta criada mas email ainda não confirmado. */
 export function isEmailNotConfirmed(e: unknown): boolean {
   return (
     errorField(e, 'code') === 'email_not_confirmed' ||
     /email not confirmed/i.test(errorField(e, 'message'))
+  );
+}
+
+/** `CommonStatusCodes.NETWORK_ERROR` do Google Play Services (GLYPE-S). */
+const GOOGLE_ANDROID_NETWORK_CODE = '7';
+
+// Sem internet, tempo esgotado, servidor não encontrado ou conexão perdida. Os
+// outros códigos do domínio (certificado, por exemplo) não são falta de internet.
+const IOS_NETWORK_ERROR = /NSURLErrorDomain Code=-(1001|1003|1004|1005|1009)\b/;
+
+/**
+ * A pessoa ficou sem internet no meio do login. Não é defeito do app: a tela
+ * diz o que houve e não vira alerta no Sentry. A Apple fica de fora quando a
+ * falha é na janela dela: o erro que devolve não diz a causa.
+ */
+export function isNetworkError(e: unknown): boolean {
+  const message = errorField(e, 'message');
+  // O supabase-js usa o mesmo nome para 502, 503 e 504, que são falha do servidor.
+  if (Number(errorField(e, 'status')) >= 400) return false;
+  return (
+    errorField(e, 'code') === GOOGLE_ANDROID_NETWORK_CODE ||
+    errorField(e, 'name') === 'AuthRetryableFetchError' ||
+    IOS_NETWORK_ERROR.test(message) ||
+    /network request failed|fetch failed|failed to fetch/i.test(message)
   );
 }
 
@@ -94,14 +140,7 @@ export function authErrorReason(e: unknown): string {
 
   const status = Number(errorField(e, 'status'));
   if (status >= 400) return `http_${status}`;
-  // Sem conexão o supabase-js devolve AuthRetryableFetchError com status 0.
-  if (
-    errorField(e, 'name') === 'AuthRetryableFetchError' ||
-    /network request failed|fetch failed|failed to fetch/i.test(errorField(e, 'message'))
-  ) {
-    return 'network';
-  }
-  return 'unknown';
+  return isNetworkError(e) ? 'network' : 'unknown';
 }
 
 /** Código de redefinição errado, vencido ou já usado. */

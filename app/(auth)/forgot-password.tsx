@@ -8,10 +8,10 @@ import { useAuth } from '@/src/hooks/useAuth';
 import { PASSWORD_RESET_ENABLED } from '@/src/config/passwordReset';
 import { getDraftEmail } from '@/src/lib/authDraft';
 import {
-  authErrorReason,
   isEmailRateLimited,
   isInvalidEmail,
   isInvalidResetCode,
+  isNetworkError,
   isWeakPassword,
   looksLikeEmail,
   normalizeEmail,
@@ -51,7 +51,7 @@ function ForgotPasswordForm() {
     if (isInvalidEmail(e)) return t('auth.validationEmailInvalid');
     if (isInvalidResetCode(e)) return t('auth.resetInvalidCode');
     if (isWeakPassword(e)) return t('auth.resetWeakPassword');
-    if (authErrorReason(e) === 'network') return t('auth.resetNoConnection');
+    if (isNetworkError(e)) return t('auth.noConnection');
     return t('auth.resetError');
   };
 

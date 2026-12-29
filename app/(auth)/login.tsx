@@ -11,10 +11,11 @@ import {
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Link, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/src/hooks/useAuth';
+import { track } from '@/src/lib/analytics';
 import { setDraftEmail } from '@/src/lib/authDraft';
 import { PASSWORD_RESET_ENABLED } from '@/src/config/passwordReset';
 import { Button, GlypeLogo, Input, Toast } from '@/src/components/ui';
@@ -23,6 +24,7 @@ import {
   isEmailNotConfirmed,
   isInvalidCredentials,
   isInvalidEmail,
+  isNetworkError,
   isSignInCanceled,
   looksLikeEmail,
 } from '@/src/utils/authErrors';
@@ -37,6 +39,8 @@ export default function LoginScreen() {
   const [appleLoading, setAppleLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Credenciais recusadas: quase sempre é gente nova, que ainda não tem conta.
+  const [offerSignup, setOfferSignup] = useState(false);
   // Largura medida do container — o botão nativo da Apple precisa de
   // dimensões numéricas fixas (não respeita % nem position absolute).
   const [socialBtnWidth, setSocialBtnWidth] = useState(0);
@@ -47,12 +51,23 @@ export default function LoginScreen() {
   // solicitação da Apple encerra a primeira com erro genérico (código 1000).
   const socialInFlight = useRef(false);
 
+  const clearError = (): void => {
+    setError(null);
+    setOfferSignup(false);
+  };
+
+  const openSignup = (source: 'login' | 'login_error'): void => {
+    track('signup_opened', { source });
+    setDraftEmail(email);
+    router.push('/(auth)/signup');
+  };
+
   const onSubmit = async (): Promise<void> => {
+    clearError();
     if (!looksLikeEmail(email)) {
       setError(t('auth.validationEmailInvalid'));
       return;
     }
-    setError(null);
     setSubmitting(true);
     try {
       await signIn({ email, password });
@@ -61,6 +76,7 @@ export default function LoginScreen() {
       // conta sem senha (criada por login social) — que é o caso mais comum.
       // Com a redefinição ligada, a mensagem aponta para ela também: quem
       // erra a senha tende a desistir ou a criar outra conta com Apple.
+      setOfferSignup(isInvalidCredentials(e));
       setError(
         isInvalidCredentials(e)
           ? t(PASSWORD_RESET_ENABLED ? 'auth.wrongCredentialsReset' : 'auth.wrongCredentials')
@@ -68,7 +84,9 @@ export default function LoginScreen() {
             ? t('auth.emailNotConfirmed')
             : isInvalidEmail(e)
               ? t('auth.validationEmailInvalid')
-              : t('auth.errorSigningIn'),
+              : isNetworkError(e)
+                ? t('auth.noConnection')
+                : t('auth.errorSigningIn'),
       );
     } finally {
       setSubmitting(false);
@@ -78,7 +96,7 @@ export default function LoginScreen() {
   const onAppleSignIn = async (): Promise<void> => {
     if (socialInFlight.current) return;
     socialInFlight.current = true;
-    setError(null);
+    clearError();
     setAppleLoading(true);
     try {
       await signInWithApple();
@@ -88,7 +106,7 @@ export default function LoginScreen() {
       // Mensagem do provedor nunca vai pra tela: o que vinha da Apple era
       // "Bad ID token", em inglês e sem dizer o que fazer. O detalhe técnico
       // fica no Sentry (GLYPE-5), com a tag provider.
-      setError(t('auth.errorWithApple'));
+      setError(t(isNetworkError(e) ? 'auth.noConnection' : 'auth.errorWithApple'));
     } finally {
       socialInFlight.current = false;
       setAppleLoading(false);
@@ -98,14 +116,14 @@ export default function LoginScreen() {
   const onGoogleSignIn = async (): Promise<void> => {
     if (socialInFlight.current) return;
     socialInFlight.current = true;
-    setError(null);
+    clearError();
     setGoogleLoading(true);
     try {
       await signInWithGoogle();
       // Navigation handled automatically by AuthGate / onAuthStateChange
     } catch (e: unknown) {
       if (isSignInCanceled(e)) return; // usuário fechou o seletor — silencioso
-      setError(t('auth.errorWithGoogle'));
+      setError(t(isNetworkError(e) ? 'auth.noConnection' : 'auth.errorWithGoogle'));
     } finally {
       socialInFlight.current = false;
       setGoogleLoading(false);
@@ -145,7 +163,7 @@ export default function LoginScreen() {
               <Input
                 placeholder={t('auth.email')}
                 value={email}
-                onChangeText={(v) => { setEmail(v); setError(null); }}
+                onChangeText={(v) => { setEmail(v); clearError(); }}
                 autoCapitalize="none"
                 // Sem isso o iOS "corrige" o email enquanto o usuário digita
                 // (ex: robertomuricy → robertomuricu) e o login falha.
@@ -158,7 +176,7 @@ export default function LoginScreen() {
               <Input
                 placeholder={t('auth.password')}
                 value={password}
-                onChangeText={(v) => { setPassword(v); setError(null); }}
+                onChangeText={(v) => { setPassword(v); clearError(); }}
                 secureTextEntry
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -169,6 +187,14 @@ export default function LoginScreen() {
                 returnKeyType="done"
               />
               {error && <Toast variant="danger" title={error} />}
+              {offerSignup && (
+                <Button
+                  variant="secondary"
+                  label={t('auth.createWithThisEmail')}
+                  onPress={() => openSignup('login_error')}
+                  disabled={submitting || socialBusy}
+                />
+              )}
               {PASSWORD_RESET_ENABLED && (
                 <Pressable
                   onPress={() => {
@@ -241,9 +267,12 @@ export default function LoginScreen() {
                 </Text>
               </Pressable>
 
-              <Link href="/(auth)/signup" asChild>
-                <Button variant="ghost" label={t('auth.noAccountSignup')} disabled={socialBusy} />
-              </Link>
+              <Button
+                variant="ghost"
+                label={t('auth.noAccountSignup')}
+                onPress={() => openSignup('login')}
+                disabled={socialBusy}
+              />
             </View>
           </View>
         </ScrollView>
