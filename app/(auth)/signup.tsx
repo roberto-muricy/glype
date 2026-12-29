@@ -14,9 +14,9 @@ import { useAuth } from '@/src/hooks/useAuth';
 import { track } from '@/src/lib/analytics';
 import { getDraftEmail } from '@/src/lib/authDraft';
 import {
-  authErrorReason,
   isEmailRateLimited,
   isInvalidEmail,
+  isNetworkError,
   isUserAlreadyRegistered,
   isUsernameTaken,
   isWeakPassword,
@@ -53,7 +53,7 @@ function errorKey(e: unknown): string {
   if (isInvalidEmail(e)) return 'auth.validationEmailInvalid';
   if (isWeakPassword(e)) return 'auth.resetWeakPassword';
   if (isEmailRateLimited(e)) return 'auth.resetRateLimited';
-  if (authErrorReason(e) === 'network') return 'auth.resetNoConnection';
+  if (isNetworkError(e)) return 'auth.noConnection';
   return 'auth.errorSigningUp';
 }
 

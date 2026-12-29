@@ -24,6 +24,7 @@ import {
   isEmailNotConfirmed,
   isInvalidCredentials,
   isInvalidEmail,
+  isNetworkError,
   isSignInCanceled,
   looksLikeEmail,
 } from '@/src/utils/authErrors';
@@ -83,7 +84,9 @@ export default function LoginScreen() {
             ? t('auth.emailNotConfirmed')
             : isInvalidEmail(e)
               ? t('auth.validationEmailInvalid')
-              : t('auth.errorSigningIn'),
+              : isNetworkError(e)
+                ? t('auth.noConnection')
+                : t('auth.errorSigningIn'),
       );
     } finally {
       setSubmitting(false);
@@ -103,7 +106,7 @@ export default function LoginScreen() {
       // Mensagem do provedor nunca vai pra tela: o que vinha da Apple era
       // "Bad ID token", em inglês e sem dizer o que fazer. O detalhe técnico
       // fica no Sentry (GLYPE-5), com a tag provider.
-      setError(t('auth.errorWithApple'));
+      setError(t(isNetworkError(e) ? 'auth.noConnection' : 'auth.errorWithApple'));
     } finally {
       socialInFlight.current = false;
       setAppleLoading(false);
@@ -120,7 +123,7 @@ export default function LoginScreen() {
       // Navigation handled automatically by AuthGate / onAuthStateChange
     } catch (e: unknown) {
       if (isSignInCanceled(e)) return; // usuário fechou o seletor — silencioso
-      setError(t('auth.errorWithGoogle'));
+      setError(t(isNetworkError(e) ? 'auth.noConnection' : 'auth.errorWithGoogle'));
     } finally {
       socialInFlight.current = false;
       setGoogleLoading(false);

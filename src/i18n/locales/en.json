@@ -92,7 +92,7 @@
     "resetInvalidCode": "Incorrect or expired code. Check it or request another.",
     "resetWeakPassword": "Password too weak. Choose a longer one.",
     "resetRateLimited": "Too many attempts. Wait a few minutes and try again.",
-    "resetNoConnection": "No connection. Check your internet and try again.",
+    "noConnection": "No connection. Check your internet and try again.",
     "resetError": "Could not reset your password. Please try again."
   },
   "featured": {

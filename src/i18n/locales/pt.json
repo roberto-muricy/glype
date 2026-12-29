@@ -92,7 +92,7 @@
     "resetInvalidCode": "Código incorreto ou vencido. Confira ou peça outro.",
     "resetWeakPassword": "Senha fraca demais. Escolha uma mais longa.",
     "resetRateLimited": "Muitas tentativas. Espere alguns minutos e tente de novo.",
-    "resetNoConnection": "Sem conexão. Verifique a internet e tente de novo.",
+    "noConnection": "Sem conexão. Verifique a internet e tente de novo.",
     "resetError": "Não foi possível redefinir a senha. Tente novamente."
   },
   "featured": {
