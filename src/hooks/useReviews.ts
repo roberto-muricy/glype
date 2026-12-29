@@ -70,6 +70,10 @@ export function useCreateReview() {
         completed: review.completed ?? false,
         has_playtime: review.playtime_hours != null,
       });
+      // Mostra a review na hora. Só invalidar deixava o "Salvar nota" ativo até
+      // a releitura terminar, e o segundo toque dava erro de review duplicada
+      // com a nota já salva (Sentry GLYPE-R).
+      queryClient.setQueryData(reviewKeys.myReview(review.game_id), review);
       queryClient.invalidateQueries({ queryKey: reviewKeys.myReview(review.game_id) });
       queryClient.invalidateQueries({ queryKey: reviewKeys.gameReviews(review.game_id) });
       queryClient.invalidateQueries({ queryKey: reviewKeys.community(review.game_id) });

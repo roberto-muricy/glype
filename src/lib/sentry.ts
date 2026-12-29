@@ -14,7 +14,52 @@ import Constants from 'expo-constants';
 const extra = Constants.expoConfig?.extra ?? {};
 const SENTRY_DSN = (extra['sentryDsn'] as string | undefined) ?? '';
 
+const POSTHOG_HOST = (extra['posthogHost'] as string | undefined) ?? 'https://us.i.posthog.com';
+
 let initialized = false;
+
+// ─── Performance ─────────────────────────────────────────────────────────────
+
+// Sem esta integração o SDK não cria transação nenhuma, e o painel de
+// performance fica vazio mesmo com `tracesSampleRate` ligado. Foi o que
+// aconteceu até dezembro de 2026.
+const navigationIntegration = Sentry.reactNavigationIntegration({
+  // Vale também para a abertura: o splash pode levar 11s (3s para checar o
+  // update e 8s para baixar), e com o padrão de 1s a medição era descartada.
+  routeChangeTimeoutMs: 15_000,
+  // Toque que não muda de tela não vira medição.
+  useDispatchedActionData: true,
+});
+
+let bootSpan: ReturnType<typeof Sentry.startInactiveSpan> | null = null;
+
+/**
+ * Chamar na primeira tela de verdade (não na home que monta por um instante
+ * antes do login): dá nome à medição da abertura e liga a das telas seguintes.
+ * Chamar de novo não tem efeito.
+ */
+export function startScreenTracing(navigationRef: unknown): void {
+  if (!initialized) return;
+  navigationIntegration.registerNavigationContainer(navigationRef);
+  bootSpan?.end();
+  bootSpan = null;
+}
+
+const URL_KEYS = ['url', 'http.url'];
+
+/**
+ * As consultas ao Supabase levam id de pessoa e texto de busca nos parâmetros
+ * da URL. Para medir tempo basta o caminho.
+ */
+function stripQueries(data: Record<string, unknown> | undefined): void {
+  if (!data) return;
+  delete data['http.query'];
+  delete data['http.fragment'];
+  for (const key of URL_KEYS) {
+    const value = data[key];
+    if (typeof value === 'string') data[key] = value.split(/[?#]/)[0];
+  }
+}
 
 export function initSentry(): void {
   if (initialized) return;
@@ -31,8 +76,21 @@ export function initSentry(): void {
     enabled: !__DEV__,
     // Captura erros que escaparam de Error Boundaries do React.
     enableAutoSessionTracking: true,
-    // Anexa breadcrumbs de navegação automaticamente.
-    integrations: [],
+    integrations: [
+      navigationIntegration,
+      Sentry.reactNativeTracingIntegration({
+        // O envio de eventos do PostHog não faz parte de tela nenhuma.
+        shouldCreateSpanForRequest: (url) => !url.startsWith(POSTHOG_HOST),
+      }),
+    ],
+    // Nenhum servidor nosso lê os cabeçalhos de rastreio do Sentry.
+    tracePropagationTargets: [],
+    beforeSendTransaction: (event) => {
+      event.spans?.forEach((span) => stripQueries(span.data));
+      stripQueries(event.contexts?.trace?.data);
+      delete event.breadcrumbs;
+      return event;
+    },
     // Não enviamos PII por default (email, IP, etc.).
     sendDefaultPii: false,
     // Aplicação reconhecível no dashboard
@@ -47,6 +105,10 @@ export function initSentry(): void {
   });
 
   initialized = true;
+
+  // Fica aberto até a primeira tela e segura a medição da abertura, que
+  // terminaria sozinha depois de 1s sem atividade.
+  bootSpan = Sentry.startInactiveSpan({ name: 'JS até a primeira tela', op: 'app.boot' });
 }
 
 /**

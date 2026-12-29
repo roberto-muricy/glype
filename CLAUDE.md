@@ -145,6 +145,20 @@ carregando depois da primeira abertura.
 
 Evento novo entra nesta tabela. É o que evita dois nomes para a mesma coisa.
 
+## Performance (Sentry)
+
+Até dezembro de 2026 o painel ficou vazio: `tracesSampleRate` sozinho não mede
+nada, falta a `reactNavigationIntegration` (`src/lib/sentry.ts`). Cada tela vira
+uma transação com o nome da rota, com as chamadas de rede dentro.
+
+- 10% das telas são medidas (`tracesSampleRate`), sorteadas uma a uma.
+- A primeira transação é a abertura. O span `app.boot` vai do início do JS até a
+  primeira tela de verdade, incluindo a espera do update no splash.
+- `startScreenTracing` é chamado no `ScreenTracker`, em `app/_layout.tsx`.
+- Os parâmetros das URLs são removidos antes do envio (`beforeSendTransaction`):
+  as consultas ao Supabase levam id de pessoa. Não tire isso.
+- Em dev o Sentry não envia nada.
+
 ## PS Plus do mês na Home
 
 A linha "PS Plus do mês" lê `src/config/psPlus.ts`. A Sony anuncia os jogos

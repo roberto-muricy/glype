@@ -20,7 +20,7 @@ import { useAuthStore } from '@/src/stores/auth';
 import { queryClient } from '@/src/lib/queryClient';
 import { tokens } from '@/src/theme/tokens';
 import { initI18n } from '@/src/i18n';
-import { initSentry } from '@/src/lib/sentry';
+import { initSentry, startScreenTracing } from '@/src/lib/sentry';
 import { initAnalytics, track, trackScreen } from '@/src/lib/analytics';
 import { ErrorBoundary } from '@/src/components/ui/ErrorBoundary';
 import { aguardandoRota, decidirRota } from '@/src/utils/authRoute';
@@ -110,6 +110,7 @@ function ScreenTracker() {
       if (!name || name === lastScreen.current) return;
       // `__root`, `_sitemap` e afins são andaimes do expo-router, não tela.
       if (name.startsWith('_')) return;
+      startScreenTracing(navigation);
       lastScreen.current = name;
       trackScreen(name);
     };
