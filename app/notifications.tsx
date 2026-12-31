@@ -106,7 +106,8 @@ function NotificationRow({ notification }: { notification: NotificationItem }) {
           : PersonAddIcon;
 
   const title = review?.game_title ?? t('notifications.aGame');
-  const reason = report ? t(`report.reason.${report.reason}`) : '';
+  // Rótulo do motivo em minúsculas, no meio da frase ("denunciada por spam").
+  const reason = report ? t(`report.reason.${report.reason}.label`).toLocaleLowerCase() : '';
   const message =
     type === 'follow'
       ? t('notifications.startedFollowing')

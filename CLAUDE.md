@@ -53,10 +53,12 @@ provável é que, na abertura do código embutido, quem decide recarregar é o
 código da loja, e não o do OTA. Regra prática: OTA não conserta o que roda
 **antes** do OTA ser aplicado; isso só se corrige com binário novo.
 
-A 1.1.4 sobe para o SDK 55 e aplica o update no splash em todo iOS. Em
-29/11/2026 eram 8 `applied` e nenhum GLYPE-G: pouco para dar por corrigido, já
-que na 1.1.3 o crash ocorria em cerca de 4% dos reloads. Reavaliar com umas 100
-aplicações.
+A 1.1.4 sobe para o SDK 55 e aplica o update no splash em todo iOS, e isso
+**resolveu o GLYPE-G**. A última ocorrência foi em 26/11/2026, ainda na 1.1.3.
+Entre 20/11 e 19/12 foram 409 `applied`, quase todos na 1.1.4, e nenhum crash.
+Com a taxa de cerca de 4% dos reloads que se via na 1.1.3, seriam uns 15. Se o
+GLYPE-G voltar, desconfie primeiro de uma subida do `expo-modules-core` ou do
+`expo-updates`.
 
 ### SDK do Expo
 
@@ -64,6 +66,12 @@ O SDK 55 é o último que aceita iOS 15 (mínimo 15.1). Do 56 em diante o mínim
 é iOS 16.4: quem tem iPhone 7 ou 6s para de receber versões novas da loja e
 fica preso no último binário compatível, sem OTA novo. Antes de subir para o
 56+, conferir no PostHog quantas pessoas ainda abrem o app no iOS 15.
+
+O `eas.json` fixa `ios.image` em `sdk-55` (Xcode 26.2) nos três perfis. Não
+troque por `latest`: app compilado com o Xcode 27 fecha ao abrir no iOS 27 se
+não usar o ciclo de vida por cenas (`UIScene`), e o SDK 55 não usa. Visto num
+iPhone em 30/12/2026, num build local. Ao subir o SDK, troque o apelido junto;
+do 57 em diante existe `ios.enableSceneSupport`.
 
 ### Conferir o que foi publicado
 
@@ -113,9 +121,9 @@ precisar identificar alguém — nunca email nem nome.
 |---|---|
 | Sessão | `$screen` (automático); instalação, abertura e background vêm do `captureAppLifecycleEvents` |
 | Updates | `updates_status`, `updates_check` / `updates_check_failed` (a cada abertura); `updates_startup` (`result`: `applied`, `none`, `check_timeout`, `fetch_timeout`, `not_new`, `error`; `ms`; `skipped_old_ios` só no binário 1.1.3), só quando a abertura roda o código embutido da loja |
-| Cadastro e login | `signup_succeeded` / `signup_failed`, `signin_succeeded` / `signin_failed` / `signin_canceled`, `signout`, `account_deleted` — todos com `method` (`email`, `apple`, `google`). No email, `signin_failed` e `signup_failed` levam `reason` (código do Supabase, `http_NNN`, `network` ou `unknown`; nunca a mensagem, que pode trazer o email) |
+| Cadastro e login | `signup_succeeded` / `signup_failed`, `signin_succeeded` / `signin_failed` / `signin_canceled`, `signout`, `account_deleted` — todos com `method` (`email`, `apple`, `google`). `signin_failed` e `signup_failed` levam `reason` (código do Supabase, `http_NNN`, `network` ou `unknown`; no login com Apple e Google só desde o PR #34; `network` é a pessoa sem internet e não vira alerta no Sentry; nunca a mensagem, que pode trazer o email; `username_taken` é nosso). No cadastro por email: `signup_opened` (`source`: `login`, `login_error`, o botão que aparece quando o login é recusado), `signup_blocked` (`reason`: `username_short`, `email_invalid`, `password_short`; não chegou ao servidor), `signup_abandoned` (`had_username`, `had_email`, `had_password`, `attempted`; saiu da tela sem criar a conta, mas não conta quem fecha o app) |
 | Redefinir senha | `password_reset_requested`, `password_reset_succeeded` (dispara também `signin_succeeded`), `password_reset_failed` (`step`: `request`, `confirm`; `reason`) |
-| Onboarding | `onboarding_started` (até 07/12/2026 saía duas vezes por pessoa; conte pessoas, não eventos), `onboarding_step_completed` (`step`, `name`, `skipped`, `count`), `onboarding_finished` (`last_step`) |
+| Onboarding | `onboarding_started` (até 07/12/2026 saía duas vezes por pessoa; conte pessoas, não eventos), `onboarding_step_completed` (`step`, `name`, `skipped`, `count`; no `follow`, também `shown` (sugestões na tela), `loaded` (a lista já tinha chegado) e `ms` (tempo no passo); eventos antigos não têm esses três), `onboarding_finished` (`last_step`) |
 | Review | `review_game_picked`, `review_editor_opened` (`mode`), `review_editor_abandoned` (`mode`, `had_body`, `had_score`), `review_created` (`flow`: `editor`; `quick`, a nota dada direto na página do jogo; `home`, a nota depois do "Terminei" no Jogando agora; sem `flow` = editor, antes dessa mudança), `review_updated`, `review_deleted` |
 | Deck | `discover_opened` (`source`), `discover_swipe_left` / `right`, `discover_view_details`, `discover_queue_exhausted` |
 | Biblioteca e social | `game_added_to_library`, `game_removed_from_library`, `user_followed` / `user_unfollowed`, `review_liked` / `review_unliked` (`review_id`, `source`: `feed`, `community` (feed da comunidade da Home), `review`, `profile`; desde 08/12/2026), `comment_created` / `comment_deleted`, `content_reported`, `user_blocked` / `user_unblocked` |
@@ -142,6 +150,20 @@ dependem de a navegação não ser remontada: não volte a trocar o `Stack` pelo
 carregando depois da primeira abertura.
 
 Evento novo entra nesta tabela. É o que evita dois nomes para a mesma coisa.
+
+## Performance (Sentry)
+
+Até dezembro de 2026 o painel ficou vazio: `tracesSampleRate` sozinho não mede
+nada, falta a `reactNavigationIntegration` (`src/lib/sentry.ts`). Cada tela vira
+uma transação com o nome da rota, com as chamadas de rede dentro.
+
+- 10% das telas são medidas (`tracesSampleRate`), sorteadas uma a uma.
+- A primeira transação é a abertura. O span `app.boot` vai do início do JS até a
+  primeira tela de verdade, incluindo a espera do update no splash.
+- `startScreenTracing` é chamado no `ScreenTracker`, em `app/_layout.tsx`.
+- Os parâmetros das URLs são removidos antes do envio (`beforeSendTransaction`):
+  as consultas ao Supabase levam id de pessoa. Não tire isso.
+- Em dev o Sentry não envia nada.
 
 ## PS Plus do mês na Home
 
@@ -216,6 +238,13 @@ da janela dele.
   (8 dígitos, vale 1 hora), não link, e depende do template "Reset password"
   conter `{{ .Token }}`. `PASSWORD_RESET_ENABLED` (`src/config/passwordReset.ts`)
   desliga tudo por OTA.
+- `invalid_credentials` no login é quase sempre gente **sem conta**: em 30 dias
+  (até 27/12/2026), só 1 de 48 pessoas que falharam já tinha entrado antes
+  naquele aparelho. Por isso o erro oferece "Criar conta com este email".
+- No cadastro, o nome de usuário é ajustado (`cleanUsername`) em vez de
+  recusado, e a tela mostra como vai ficar. Nome repetido chega do Supabase como
+  `unexpected_failure`; o `signUp` confere em `profiles` e troca por
+  `username_taken`.
 - O email digitado perde **todos** os espaços antes de ir ao servidor
   (`normalizeEmail`, no `auth.service.ts`). Com espaço no meio o Supabase
   recusa com `validation_failed`, e isso travou uma redefinição em 02/12/2026.

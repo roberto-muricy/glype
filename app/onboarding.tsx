@@ -26,28 +26,32 @@ type IoniconName = ComponentProps<typeof Ionicons>['name'];
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const GENRE_OPTIONS: { value: string; label: string; icon: IoniconName }[] = [
-  { value: 'action', label: 'Ação', icon: 'flash-outline' },
-  { value: 'role-playing-games-rpg', label: 'RPG', icon: 'color-wand-outline' },
-  { value: 'adventure', label: 'Aventura', icon: 'map-outline' },
-  { value: 'shooter', label: 'Shooter', icon: 'locate-outline' },
-  { value: 'sports', label: 'Esportes', icon: 'football-outline' },
-  { value: 'racing', label: 'Corrida', icon: 'car-sport-outline' },
-  { value: 'indie', label: 'Indie', icon: 'color-palette-outline' },
-  { value: 'strategy', label: 'Estratégia', icon: 'bulb-outline' },
-  { value: 'puzzle', label: 'Puzzle', icon: 'extension-puzzle-outline' },
-  { value: 'fighting', label: 'Luta', icon: 'fitness-outline' },
-  { value: 'platformer', label: 'Plataforma', icon: 'walk-outline' },
-  { value: 'horror', label: 'Terror', icon: 'skull-outline' },
+// O nome de cada gênero vem de `genreLabel`, o mesmo do perfil e da busca.
+const GENRE_OPTIONS: { value: string; icon: IoniconName }[] = [
+  { value: 'action', icon: 'flash-outline' },
+  { value: 'role-playing-games-rpg', icon: 'color-wand-outline' },
+  { value: 'adventure', icon: 'map-outline' },
+  { value: 'shooter', icon: 'locate-outline' },
+  { value: 'sports', icon: 'football-outline' },
+  { value: 'racing', icon: 'car-sport-outline' },
+  { value: 'indie', icon: 'color-palette-outline' },
+  { value: 'strategy', icon: 'bulb-outline' },
+  { value: 'puzzle', icon: 'extension-puzzle-outline' },
+  { value: 'fighting', icon: 'fitness-outline' },
+  { value: 'platformer', icon: 'walk-outline' },
+  { value: 'horror', icon: 'skull-outline' },
 ];
 
 const MIN_GENRES = 3;
 const MIN_DISCOVER_SWIPES = 5;
 const TOTAL_STEPS = 3;
+// O passo dos jogos é opcional e não entra na contagem "Passo X de Y".
+const COUNTED_STEPS = 2;
 
 // ─── Screen ───────────────────────────────────────────────────────────────────
 
 export default function OnboardingScreen() {
+  const { t } = useTranslation();
   const router = useRouter();
   const updateProfile = useUpdateProfile();
   const userId = useAuthStore((st) => st.session?.user.id ?? null);
@@ -55,6 +59,12 @@ export default function OnboardingScreen() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  // Busca as sugestões do passo "Encontre jogadores" já na abertura: a consulta
+  // leva duas idas ao servidor, e começando só no último passo muita gente
+  // tocava em "Começar" antes de a lista aparecer. O cache do React Query
+  // entrega o resultado pronto ao StepFollow.
+  useSuggestedUsers();
 
   const toggle = (value: string) => {
     setSelected((prev) =>
@@ -76,8 +86,9 @@ export default function OnboardingScreen() {
     name: 'genres' | 'discover' | 'follow',
     skipped: boolean,
     count: number,
+    extra?: Record<string, string | number | boolean>,
   ) => {
-    track('onboarding_step_completed', { step: stepNumber, name, skipped, count });
+    track('onboarding_step_completed', { step: stepNumber, name, skipped, count, ...extra });
   };
 
   const finish = (lastStep: 1 | 2 | 3) => {
@@ -90,7 +101,7 @@ export default function OnboardingScreen() {
 
   const handleGenresContinue = async () => {
     if (selected.length < MIN_GENRES) {
-      setError(`Selecione pelo menos ${MIN_GENRES} gêneros`);
+      setError(t('onboarding.genresMinError', { count: MIN_GENRES }));
       return;
     }
     try {
@@ -98,7 +109,7 @@ export default function OnboardingScreen() {
       trackStep(1, 'genres', false, selected.length);
       setStep(2); // discover swipe deck (opcional)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao salvar');
+      setError(err instanceof Error ? err.message : t('profile.errorSaving'));
     }
   };
 
@@ -148,8 +159,8 @@ export default function OnboardingScreen() {
         />
       ) : (
         <StepFollow
-          onFinish={(followedCount, skipped) => {
-            trackStep(3, 'follow', skipped, followedCount);
+          onFinish={(followedCount, skipped, info) => {
+            trackStep(3, 'follow', skipped, followedCount, info);
             finish(3);
             // Quem seguiu alguém tem motivo para querer saber quando seguirem de volta.
             if (followedCount > 0) maybeAskForPush('onboarding');
@@ -177,6 +188,7 @@ function StepGenres({
   loading: boolean;
   error: string | null;
 }) {
+  const { t } = useTranslation();
   return (
     <ScrollView
       contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}
@@ -185,14 +197,16 @@ function StepGenres({
       {/* Header */}
       <View className="px-6 pt-6 pb-5">
         <Text className="text-caption text-text-tertiary uppercase tracking-widest mb-2">
-          Passo 1 de 2
+          {t('onboarding.stepOf', { step: 1, total: COUNTED_STEPS })}
         </Text>
         <Text className="text-h1 text-text-primary">
-          Quais gêneros{'\n'}você mais curte?
+          {t('onboarding.genresTitle')}
         </Text>
         <Text className="text-body text-text-secondary mt-2">
-          Vamos personalizar suas recomendações.{' '}
-          <Text className="text-text-tertiary">Selecione pelo menos {MIN_GENRES}.</Text>
+          {t('onboarding.genresSubtitle')}{' '}
+          <Text className="text-text-tertiary">
+            {t('onboarding.genresMin', { count: MIN_GENRES })}
+          </Text>
         </Text>
       </View>
 
@@ -200,20 +214,22 @@ function StepGenres({
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 16, gap: 10 }}>
         {GENRE_OPTIONS.map((g) => {
           const isSelected = selected.includes(g.value);
+          const label = genreLabel(g.value, t);
           return (
             <Pressable
               key={g.value}
               onPress={() => onToggle(g.value)}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: isSelected }}
-              accessibilityLabel={g.label}
+              accessibilityLabel={label}
               style={{
                 width: '47%',
                 borderRadius: tokens.radius.xl,
                 borderWidth: 1.5,
                 borderColor: isSelected ? tokens.color.brand.primary : tokens.color.border.DEFAULT,
                 backgroundColor: isSelected ? tokens.color.brand.dark : tokens.color.bg.elevated,
-                padding: 16,
+                paddingVertical: 16,
+                paddingHorizontal: 12,
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 10,
@@ -232,11 +248,16 @@ function StepGenres({
                   flex: 1,
                 }}
               >
-                {g.label}
+                {label}
               </Text>
               {isSelected && (
+                // No canto, para não apertar o nome: em tela estreita ele
+                // quebrava no meio ("Platafor/ma").
                 <View
                   style={{
+                    position: 'absolute',
+                    top: 6,
+                    right: 6,
                     width: 18,
                     height: 18,
                     borderRadius: 9,
@@ -256,7 +277,8 @@ function StepGenres({
       {/* Counter + error */}
       <View className="px-6 mt-4">
         <Text className="text-caption text-text-tertiary">
-          {selected.length} selecionado{selected.length !== 1 ? 's' : ''}
+          {selected.length}{' '}
+          {selected.length !== 1 ? t('profile.selectedPlural') : t('profile.selected')}
           {selected.length >= MIN_GENRES ? ' ✓' : ''}
         </Text>
         {error && (
@@ -271,17 +293,17 @@ function StepGenres({
         <Button
           label={
             loading
-              ? 'Salvando…'
+              ? t('common.saving')
               : selected.length < MIN_GENRES
-                ? `Selecione mais ${MIN_GENRES - selected.length}`
-                : 'Continuar'
+                ? t('onboarding.selectMore', { count: MIN_GENRES - selected.length })
+                : t('discover.continue')
           }
           size="lg"
           disabled={selected.length < MIN_GENRES || loading}
           loading={loading}
           onPress={onContinue}
         />
-        <Button label="Pular por agora" size="lg" variant="ghost" onPress={onSkip} />
+        <Button label={t('onboarding.skipForNow')} size="lg" variant="ghost" onPress={onSkip} />
       </View>
     </ScrollView>
   );
@@ -292,12 +314,26 @@ function StepGenres({
 function StepFollow({
   onFinish,
 }: {
-  /** Quantos perfis a pessoa seguiu, e se saiu pelo "Pular". */
-  onFinish: (followedCount: number, skipped: boolean) => void;
+  /** Quantos perfis a pessoa seguiu, se saiu pelo "Pular", e o que ela viu:
+   *  `shown` sugestões na tela, `loaded` se a lista já tinha chegado e `ms`
+   *  no passo. */
+  onFinish: (
+    followedCount: number,
+    skipped: boolean,
+    info: { shown: number; loaded: boolean; ms: number },
+  ) => void;
 }) {
   const { t } = useTranslation();
   const { data: users, isLoading } = useSuggestedUsers();
   const [followed, setFollowed] = useState<Set<string>>(new Set());
+  const [shownAt] = useState(() => Date.now());
+
+  const finishStep = (skipped: boolean) =>
+    onFinish(skipped ? 0 : followed.size, skipped, {
+      shown: users?.length ?? 0,
+      loaded: !isLoading,
+      ms: Date.now() - shownAt,
+    });
   const follow = useFollowUser();
   const unfollow = useUnfollowUser();
 
@@ -319,13 +355,13 @@ function StepFollow({
       {/* Header */}
       <View className="px-6 pt-6 pb-5">
         <Text className="text-caption text-text-tertiary uppercase tracking-widest mb-2">
-          Passo 2 de 2
+          {t('onboarding.stepOf', { step: 2, total: COUNTED_STEPS })}
         </Text>
         <Text className="text-h1 text-text-primary">
-          Encontre jogadores
+          {t('onboarding.followTitle')}
         </Text>
         <Text className="text-body text-text-secondary mt-2">
-          Siga quem joga os mesmos jogos que você e veja as reviews no feed.
+          {t('onboarding.followSubtitle')}
         </Text>
       </View>
 
@@ -347,7 +383,7 @@ function StepFollow({
             G
           </Text>
           <Text className="text-body text-text-secondary text-center">
-            Ainda não há outros jogadores.{'\n'}Convide amigos para o Glype!
+            {t('onboarding.followEmpty')}
           </Text>
         </View>
       ) : (
@@ -403,7 +439,10 @@ function StepFollow({
                 <Pressable
                   onPress={() => handleToggleFollow(user.id)}
                   accessibilityRole="button"
-                  accessibilityLabel={isFollowed ? `Deixar de seguir ${user.username}` : `Seguir ${user.username}`}
+                  accessibilityLabel={t(
+                    isFollowed ? 'onboarding.unfollowA11y' : 'onboarding.followA11y',
+                    { name: user.username },
+                  )}
                   style={{
                     paddingHorizontal: 14,
                     paddingVertical: 6,
@@ -420,7 +459,7 @@ function StepFollow({
                       color: isFollowed ? tokens.color.text.secondary : '#ffffff',
                     }}
                   >
-                    {isFollowed ? 'Seguindo' : 'Seguir'}
+                    {isFollowed ? t('common.following') : t('common.follow')}
                   </Text>
                 </Pressable>
               </View>
@@ -431,17 +470,25 @@ function StepFollow({
 
       {/* Actions */}
       <View className="px-6 mt-6 gap-3">
-        <Button
-          label={followed.size > 0 ? `Começar — seguindo ${followed.size}` : 'Começar'}
-          size="lg"
-          onPress={() => onFinish(followed.size, false)}
-        />
+        {/* Enquanto a lista carrega, só "Pular": um "Começar" ali parecia o
+            caminho natural e tirava a pessoa do passo sem ver ninguém. */}
+        {!isLoading && (
+          <Button
+            label={
+              followed.size > 0
+                ? t('onboarding.startFollowing', { count: followed.size })
+                : t('onboarding.start')
+            }
+            size="lg"
+            onPress={() => finishStep(false)}
+          />
+        )}
         {followed.size === 0 && (
           <Button
-            label="Pular"
+            label={t('discover.skip')}
             size="lg"
             variant="ghost"
-            onPress={() => onFinish(0, true)}
+            onPress={() => finishStep(true)}
           />
         )}
       </View>

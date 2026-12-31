@@ -1,5 +1,12 @@
 {
   "common": {
+    "time": {
+      "now": "now",
+      "minutes": "{{count}} min ago",
+      "hours": "{{count}} h ago",
+      "days": "{{count}} d ago",
+      "weeks": "{{count}} wk ago"
+    },
     "ok": "OK",
     "cancel": "Cancel",
     "save": "Save",
@@ -46,11 +53,12 @@
     "signInWithGoogle": "Continue with Google",
     "errorSigningOut": "Error signing out",
     "errorSigningIn": "Error signing in",
-    "errorSigningUp": "Error signing up",
+    "errorSigningUp": "Could not create your account. Please try again.",
     "signingIn": "Signing in…",
     "creatingAccount": "Creating account…",
-    "wrongCredentials": "Incorrect email or password. If you created your account with Apple or Google, use the buttons below.",
-    "wrongCredentialsReset": "Incorrect email or password. If you forgot it, tap \"Forgot your password?\" just below. If you created your account with Apple or Google, use those buttons.",
+    "wrongCredentials": "Incorrect email or password. If you don't have an account yet, create one just below. If you created your account with Apple or Google, use those buttons.",
+    "wrongCredentialsReset": "Incorrect email or password. If you don't have an account yet, create one just below. If you forgot your password, tap \"Forgot your password?\". If you created your account with Apple or Google, use those buttons.",
+    "createWithThisEmail": "Create account with this email",
     "emailNotConfirmed": "Confirm your email before signing in. The link was sent when you created your account.",
     "emailAlreadyUsed": "That email already has an account. If you created it with Apple or Google, go back and use that button.",
     "errorWithApple": "Could not sign in with Apple. Please try again.",
@@ -64,8 +72,9 @@
     "usernameHint": "Letters, numbers and _ · minimum 3 characters",
     "noAccountSignup": "No account? Sign up",
     "hasAccountLogin": "Already have an account? Sign in",
-    "validationUsernameMin": "Username must be at least 3 characters",
-    "validationUsernameChars": "Username can only contain letters, numbers and _",
+    "validationUsernameMin": "Username must have at least 3 letters or numbers",
+    "usernameTaken": "That username is taken. Choose another one.",
+    "usernamePreview": "Your username will be @{{username}}",
     "validationEmailInvalid": "Invalid email",
     "validationPasswordMin": "Password must be at least 6 characters",
     "forgotPassword": "Forgot your password?",
@@ -83,7 +92,7 @@
     "resetInvalidCode": "Incorrect or expired code. Check it or request another.",
     "resetWeakPassword": "Password too weak. Choose a longer one.",
     "resetRateLimited": "Too many attempts. Wait a few minutes and try again.",
-    "resetNoConnection": "No connection. Check your internet and try again.",
+    "noConnection": "No connection. Check your internet and try again.",
     "resetError": "Could not reset your password. Please try again."
   },
   "featured": {
@@ -601,5 +610,21 @@
     "body": "One summary a day, in the early evening, when someone follows you, likes or comments on your reviews. No ads.",
     "enable": "Turn on notifications",
     "notNow": "Not now"
+  },
+  "onboarding": {
+    "stepOf": "Step {{step}} of {{total}}",
+    "genresTitle": "Which genres\ndo you like most?",
+    "genresSubtitle": "We'll personalize your recommendations.",
+    "genresMin": "Pick at least {{count}}.",
+    "genresMinError": "Pick at least {{count}} genres",
+    "selectMore": "Pick {{count}} more",
+    "skipForNow": "Skip for now",
+    "followTitle": "Find players",
+    "followSubtitle": "Follow people who play the same games as you and see their reviews in your feed.",
+    "followEmpty": "No other players yet.\nInvite friends to Glype!",
+    "followA11y": "Follow {{name}}",
+    "unfollowA11y": "Unfollow {{name}}",
+    "start": "Get started",
+    "startFollowing": "Get started — following {{count}}"
   }
 }

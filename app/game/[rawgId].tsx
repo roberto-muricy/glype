@@ -173,7 +173,7 @@ function GameBody({ game }: { game: Game }) {
       </View>
 
       {/* Status e nota: a ação principal fica antes de rolar */}
-      <GameActions game={game} gameId={gameId} resolveGameId={resolveGameId} />
+      <GameActions game={game} gameId={gameId} resolveGameId={resolveGameId} onGameId={setEnsuredId} />
 
       {/* Notas da crítica */}
       {scoreSources.length > 0 && (
@@ -292,10 +292,12 @@ function GameActions({
   game,
   gameId,
   resolveGameId,
+  onGameId,
 }: {
   game: Game;
   gameId: string | null;
   resolveGameId: () => Promise<string | null>;
+  onGameId: (id: string) => void;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -348,7 +350,7 @@ function GameActions({
   const handleSaveScore = async () => {
     if (score == null || !game.rawg_id || createReview.isPending) return;
     try {
-      await createReview.mutateAsync({
+      const review = await createReview.mutateAsync({
         rawgId: game.rawg_id,
         flow: 'quick',
         draft: {
@@ -360,6 +362,9 @@ function GameActions({
           is_public: true,
         },
       });
+      // Jogo que ainda não estava no banco: sem o id, a página nunca encontraria
+      // a review e o "Salvar nota" ficaria na tela (Sentry GLYPE-R).
+      onGameId(review.game_id);
       hapticSuccess();
       onReviewPublished();
     } catch (e) {
