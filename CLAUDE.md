@@ -67,6 +67,12 @@ O SDK 55 é o último que aceita iOS 15 (mínimo 15.1). Do 56 em diante o mínim
 fica preso no último binário compatível, sem OTA novo. Antes de subir para o
 56+, conferir no PostHog quantas pessoas ainda abrem o app no iOS 15.
 
+O `eas.json` fixa `ios.image` em `sdk-55` (Xcode 26.2) nos três perfis. Não
+troque por `latest`: app compilado com o Xcode 27 fecha ao abrir no iOS 27 se
+não usar o ciclo de vida por cenas (`UIScene`), e o SDK 55 não usa. Visto num
+iPhone em 30/12/2026, num build local. Ao subir o SDK, troque o apelido junto;
+do 57 em diante existe `ios.enableSceneSupport`.
+
 ### Conferir o que foi publicado
 
 O manifesto servido aos aparelhos mostra o `extra` real. Vale conferir sempre,
