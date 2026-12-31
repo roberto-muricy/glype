@@ -56,6 +56,12 @@ export default function OnboardingScreen() {
   const [selected, setSelected] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
+  // Busca as sugestões do passo "Encontre jogadores" já na abertura: a consulta
+  // leva duas idas ao servidor, e começando só no último passo muita gente
+  // tocava em "Começar" antes de a lista aparecer. O cache do React Query
+  // entrega o resultado pronto ao StepFollow.
+  useSuggestedUsers();
+
   const toggle = (value: string) => {
     setSelected((prev) =>
       prev.includes(value) ? prev.filter((g) => g !== value) : [...prev, value],
@@ -76,8 +82,9 @@ export default function OnboardingScreen() {
     name: 'genres' | 'discover' | 'follow',
     skipped: boolean,
     count: number,
+    extra?: Record<string, string | number | boolean>,
   ) => {
-    track('onboarding_step_completed', { step: stepNumber, name, skipped, count });
+    track('onboarding_step_completed', { step: stepNumber, name, skipped, count, ...extra });
   };
 
   const finish = (lastStep: 1 | 2 | 3) => {
@@ -148,8 +155,8 @@ export default function OnboardingScreen() {
         />
       ) : (
         <StepFollow
-          onFinish={(followedCount, skipped) => {
-            trackStep(3, 'follow', skipped, followedCount);
+          onFinish={(followedCount, skipped, info) => {
+            trackStep(3, 'follow', skipped, followedCount, info);
             finish(3);
             // Quem seguiu alguém tem motivo para querer saber quando seguirem de volta.
             if (followedCount > 0) maybeAskForPush('onboarding');
@@ -292,12 +299,26 @@ function StepGenres({
 function StepFollow({
   onFinish,
 }: {
-  /** Quantos perfis a pessoa seguiu, e se saiu pelo "Pular". */
-  onFinish: (followedCount: number, skipped: boolean) => void;
+  /** Quantos perfis a pessoa seguiu, se saiu pelo "Pular", e o que ela viu:
+   *  `shown` sugestões na tela, `loaded` se a lista já tinha chegado e `ms`
+   *  no passo. */
+  onFinish: (
+    followedCount: number,
+    skipped: boolean,
+    info: { shown: number; loaded: boolean; ms: number },
+  ) => void;
 }) {
   const { t } = useTranslation();
   const { data: users, isLoading } = useSuggestedUsers();
   const [followed, setFollowed] = useState<Set<string>>(new Set());
+  const [shownAt] = useState(() => Date.now());
+
+  const finishStep = (skipped: boolean) =>
+    onFinish(skipped ? 0 : followed.size, skipped, {
+      shown: users?.length ?? 0,
+      loaded: !isLoading,
+      ms: Date.now() - shownAt,
+    });
   const follow = useFollowUser();
   const unfollow = useUnfollowUser();
 
@@ -431,17 +452,21 @@ function StepFollow({
 
       {/* Actions */}
       <View className="px-6 mt-6 gap-3">
-        <Button
-          label={followed.size > 0 ? `Começar — seguindo ${followed.size}` : 'Começar'}
-          size="lg"
-          onPress={() => onFinish(followed.size, false)}
-        />
+        {/* Enquanto a lista carrega, só "Pular": um "Começar" ali parecia o
+            caminho natural e tirava a pessoa do passo sem ver ninguém. */}
+        {!isLoading && (
+          <Button
+            label={followed.size > 0 ? `Começar — seguindo ${followed.size}` : 'Começar'}
+            size="lg"
+            onPress={() => finishStep(false)}
+          />
+        )}
         {followed.size === 0 && (
           <Button
             label="Pular"
             size="lg"
             variant="ghost"
-            onPress={() => onFinish(0, true)}
+            onPress={() => finishStep(true)}
           />
         )}
       </View>
