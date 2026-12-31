@@ -1,4 +1,4 @@
-// i18n setup — i18next + RN NativeModules para detectar locale.
+// i18n setup — i18next + React Native para detectar locale.
 //
 // - Detecta o locale do device automaticamente na primeira execução
 // - Permite override manual (persistido em SecureStore)
@@ -13,7 +13,7 @@
 //   import { setAppLanguage } from '@/src/i18n';
 //   await setAppLanguage('en');
 
-import { NativeModules, Platform } from 'react-native';
+import { I18nManager, Platform, Settings } from 'react-native';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import * as SecureStore from 'expo-secure-store';
@@ -23,19 +23,22 @@ import en from './locales/en.json';
 import es from './locales/es.json';
 
 // Detecta o locale do device sem depender de native modules de terceiros.
-// iOS: NativeModules.SettingsManager.settings.AppleLocale / AppleLanguages[0]
-// Android: NativeModules.I18nManager.localeIdentifier
+// iOS: Settings (NSUserDefaults) → AppleLocale / AppleLanguages[0]
+// Android: I18nManager.getConstants().localeIdentifier
 // (Ambos são built-in do React Native — não precisam de pod/autolinking.)
+//
+// Não leia isto de `NativeModules.X.constante`: na arquitetura nova as
+// constantes só vêm por `getConstants()`, a propriedade direta é `undefined`,
+// e todo mundo caía no inglês, qualquer que fosse o idioma do aparelho.
 function getDeviceLocaleCode(): string {
   try {
     if (Platform.OS === 'ios') {
-      const settings = NativeModules.SettingsManager?.settings;
-      const locale =
-        settings?.AppleLocale ||
-        (Array.isArray(settings?.AppleLanguages) ? settings.AppleLanguages[0] : null);
+      const languages: unknown = Settings.get('AppleLanguages');
+      const locale: unknown =
+        Settings.get('AppleLocale') || (Array.isArray(languages) ? languages[0] : null);
       if (typeof locale === 'string') return locale.toLowerCase().split(/[-_]/)[0];
     } else if (Platform.OS === 'android') {
-      const locale = NativeModules.I18nManager?.localeIdentifier;
+      const locale = I18nManager.getConstants().localeIdentifier;
       if (typeof locale === 'string') return locale.toLowerCase().split(/[-_]/)[0];
     }
   } catch {
