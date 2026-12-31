@@ -610,5 +610,21 @@
     "body": "Um resumo por dia, no começo da noite, quando alguém seguir você, curtir ou comentar suas reviews. Nada de propaganda.",
     "enable": "Ativar notificações",
     "notNow": "Agora não"
+  },
+  "onboarding": {
+    "stepOf": "Passo {{step}} de {{total}}",
+    "genresTitle": "Quais gêneros\nvocê mais curte?",
+    "genresSubtitle": "Vamos personalizar suas recomendações.",
+    "genresMin": "Selecione pelo menos {{count}}.",
+    "genresMinError": "Selecione pelo menos {{count}} gêneros",
+    "selectMore": "Selecione mais {{count}}",
+    "skipForNow": "Pular por agora",
+    "followTitle": "Encontre jogadores",
+    "followSubtitle": "Siga quem joga os mesmos jogos que você e veja as reviews no feed.",
+    "followEmpty": "Ainda não há outros jogadores.\nConvide amigos para o Glype!",
+    "followA11y": "Seguir {{name}}",
+    "unfollowA11y": "Deixar de seguir {{name}}",
+    "start": "Começar",
+    "startFollowing": "Começar — seguindo {{count}}"
   }
 }
